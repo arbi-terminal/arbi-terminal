@@ -1,0 +1,12 @@
+*.log
+*.iml
+*.ipr
+*.iws
+.idea
+.bsp
+.g8
+
+/target
+.env
+
+.codex

@@ -1,0 +1,899 @@
+_version: 2
+App:
+  title:
+    en: Trading Terminal
+    ru: Торговый терминал
+Help:
+  title:
+    en: Help
+    ru: Справка
+  report:
+    en: Program report
+    ru: Отчет о работе программы
+  knowledge_base:
+    en: Knowledge base
+    ru: База знаний
+  report_description:
+    en: The archive will contain the program logs and the data of the current cycles. It is saved to your computer and is not sent anywhere.
+    ru: В архив войдут журналы работы программы и данные текущих циклов. Архив сохранится на ваш компьютер и никуда не отправляется.
+  report_save:
+    en: Create report
+    ru: Сформировать отчет
+  report_cancel:
+    en: Cancel
+    ru: Отмена
+  report_saved:
+    en: Report saved
+    ru: Отчет сохранен
+  report_show_in_folder:
+    en: Show in folder
+    ru: Показать в папке
+  report_failed:
+    en: Couldn't save the report. Try again or choose another folder.
+    ru: Не удалось сохранить отчет. Попробуйте ещё раз или выберите другую папку.
+Settings:
+  title:
+    en: Settings
+    ru: Настройки
+  open:
+    en: Settings
+    ru: Настройки
+  appearance:
+    en: Appearance
+    ru: Оформление
+  fees:
+    en: Fees
+    ru: Комиссии
+  fee_exchange:
+    en: Exchange
+    ru: Биржа
+  fee_asset_type:
+    en: Asset type
+    ru: Тип инструмента
+  fee_type:
+    en: Futures type
+    ru: Тип фьючерса
+  fee_taker_rate:
+    en: Taker, %
+    ru: Тейкер, %
+  fee_taker_fix:
+    en: Taker, fix
+    ru: Тейкер, fix
+  fee_maker_rate:
+    en: Maker, %
+    ru: Мейкер, %
+  fee_maker_fix:
+    en: Maker, fix
+    ru: Мейкер, fix
+  fee_reset:
+    en: Reset to defaults
+    ru: Сбросить к значениям по умолчанию
+  fee_not_a_number:
+    en: enter a number
+    ru: введите число
+  fee_negative:
+    en: cannot be below zero
+    ru: не может быть меньше нуля
+  fee_too_many_decimals:
+    en: "at most %{decimals} decimals"
+    ru: "не больше %{decimals} знаков после точки"
+  fee_error:
+    en: "%{column}, %{row}: %{problem}"
+    ru: "%{column}, %{row}: %{problem}"
+  limits:
+    en: Limits
+    ru: Лимиты
+  limits_empty:
+    en: "No limits set. A spread's limit is set in the new cycle form; without it the limit is 10 lots."
+    ru: "Лимиты не заданы. Лимит спреда задаётся в форме создания цикла; без него лимит — 10 лотов."
+  limit_spread:
+    en: Spread
+    ru: Спред
+  limit_lots:
+    en: Limit, lots
+    ru: Лимит, лоты
+  limit_delete:
+    en: Delete the limit
+    ru: Удалить лимит
+  limit_invalid:
+    en: "%{spread}: a whole number of lots above zero"
+    ru: "%{spread}: целое число лотов больше нуля"
+  confirmations:
+    en: Confirmations
+    ru: Подтверждения
+  confirm_opening_order:
+    en: Confirm opening orders
+    ru: Включить подтверждение заявки на открытие
+  theme:
+    en: Theme
+    ru: Тема
+  api_settings:
+    en: API settings
+    ru: Настройки API
+  finam:
+    en: Finam Trade API
+    ru: Finam Trade API
+  si:
+    en: Spread Insight
+    ru: Spread Insight
+  key:
+    en: API key
+    ru: API-ключ
+  key_placeholder:
+    en: Enter or paste the key
+    ru: Введите или вставьте ключ
+  save:
+    en: Save
+    ru: Сохранить
+  delete:
+    en: Delete key
+    ru: Удалить ключ
+  # "Saved" means present in the OS key store, not accepted by the service.
+  key_stored:
+    en: Key saved
+    ru: Ключ сохранён
+  key_missing:
+    en: No key set
+    ru: Ключ не задан
+  check_failed:
+    en: Could not check the key
+    ru: Не удалось проверить ключ
+  save_failed:
+    en: Could not save the key
+    ru: Не удалось сохранить ключ
+  delete_failed:
+    en: Could not delete the key
+    ru: Не удалось удалить ключ
+  account:
+    en: Account
+    ru: Счёт
+  finam_account:
+    en: "%{id} %{kind}: %{equity} RUB"
+    ru: "%{id} %{kind}: %{equity} Руб."
+  finam_account_no_equity:
+    en: "%{id} %{kind}: —"
+    ru: "%{id} %{kind}: —"
+  accounts_need_key:
+    en: Save the Finam key first
+    ru: Сначала сохраните ключ Finam
+  accounts_loading:
+    en: Loading accounts
+    ru: Загрузка счетов
+  choose_account:
+    en: Choose an account
+    ru: Выберите счёт
+  no_accounts:
+    en: The key has no accounts
+    ru: У ключа нет счетов
+  accounts_not_authenticated:
+    en: Finam did not accept the key
+    ru: Finam не принял ключ
+  accounts_failed:
+    en: Could not get the accounts
+    ru: Не удалось получить счета
+OrderForm:
+  order_open:
+    en: "Entry %{number}"
+    ru: "Вход %{number}"
+  order_take_profit:
+    en: "TP %{number}"
+    ru: "TP %{number}"
+  order_stop_loss:
+    en: "SL %{number}"
+    ru: "SL %{number}"
+  title_edit:
+    en: "Change %{order} — %{name}"
+    ru: "Изменить %{order} — %{name}"
+  save:
+    en: "Save"
+    ru: "Сохранить"
+  filled:
+    en: "Filled: %{filled}"
+    ru: "Исполнено: %{filled}"
+  limit_left:
+    en: "Limit left: %{left}"
+    ru: "Остаток лимита: %{left}"
+  free:
+    en: "Free: %{free}"
+    ru: "Свободно: %{free}"
+  edit_failed:
+    en: "Couldn't change the order. Try again."
+    ru: "Не удалось изменить заявку. Попробуйте ещё раз."
+  cycle_not_active:
+    en: "The cycle isn't running: its orders can't be changed"
+    ru: "Цикл не активен — его заявки не меняются"
+  order_executing:
+    en: "The order is executing. It can't be changed now"
+    ru: "Заявка исполняется. Изменить её сейчас нельзя"
+  order_failed:
+    en: "The order stopped on an error"
+    ru: "Заявка остановлена ошибкой"
+  order_finished:
+    en: "The order is filled"
+    ru: "Заявка исполнена"
+  order_deleted:
+    en: "The order is deleted"
+    ru: "Заявка удалена"
+  title_new:
+    en: "New cycle — %{name}"
+    ru: "Новый цикл — %{name}"
+  title_entry:
+    en: "Add an entry — %{name}"
+    ru: "Добавить вход — %{name}"
+  title_take_profit:
+    en: "Add a TP — %{name}"
+    ru: "Добавить TP — %{name}"
+  title_stop_loss:
+    en: "Add an SL — %{name}"
+    ru: "Добавить SL — %{name}"
+  direction:
+    en: "Direction"
+    ru: "Направление"
+  long:
+    en: "LONG"
+    ru: "LONG"
+  short:
+    en: "SHORT"
+    ru: "SHORT"
+  choose_direction:
+    en: "Choose a direction"
+    ru: "Выберите направление"
+  level:
+    en: "Spread level"
+    ru: "Уровень спреда"
+  qty:
+    en: "Volume, lots"
+    ru: "Объём, лоты"
+  entry:
+    en: "Entry"
+    ru: "Вход"
+  take_profit:
+    en: "TP"
+    ru: "TP"
+  stop_loss:
+    en: "SL"
+    ru: "SL"
+  add_entry:
+    en: "Add entry"
+    ru: "Добавить вход"
+  add_take_profit:
+    en: "Add TP"
+    ru: "Добавить TP"
+  add_stop_loss:
+    en: "Add SL"
+    ru: "Добавить SL"
+  remove:
+    en: "Remove the order"
+    ru: "Убрать заявку"
+  cancel:
+    en: "Cancel"
+    ru: "Отмена"
+  create:
+    en: "Create cycle"
+    ru: "Создать цикл"
+  required:
+    en: "Enter a number"
+    ru: "Введите число"
+  not_a_number:
+    en: "Not a number"
+    ru: "Не число"
+  not_positive:
+    en: "Must be above zero"
+    ru: "Должен быть больше нуля"
+  confirm_title:
+    en: "Confirm the order"
+    ru: "Подтвердите заявку"
+  confirm:
+    en: "Confirm"
+    ru: "Подтвердить"
+  confirm_intro:
+    en: "You are about to place an order:"
+    ru: "Вы собираетесь создать заявку:"
+  confirm_buy:
+    en: "Purchase"
+    ru: "Покупка"
+  confirm_sell:
+    en: "Sale"
+    ru: "Продажа"
+  confirm_below:
+    en: "It will execute automatically when the spread is below %{level}."
+    ru: "Заявка будет исполнена автоматически, когда спред будет меньше %{level}."
+  confirm_above:
+    en: "It will execute automatically when the spread is above %{level}."
+    ru: "Заявка будет исполнена автоматически, когда спред будет больше %{level}."
+  qty_too_large:
+    en: "The volume is too large"
+    ru: "Слишком большой объём"
+  create_failed:
+    en: "Couldn't create the cycle. Try again."
+    ru: "Не удалось создать цикл. Попробуйте ещё раз."
+  limit:
+    en: "Limit: %{limit}"
+    ru: "Лимит: %{limit}"
+  limit_set_up:
+    en: Set up
+    ru: Настроить
+  limit_save:
+    en: Save
+    ru: Сохранить
+  limit_invalid:
+    en: A whole number of lots above zero
+    ru: Целое число лотов больше нуля
+  add_failed:
+    en: "Couldn't add the order. Try again."
+    ru: "Не удалось добавить заявку. Попробуйте ещё раз."
+  rejected_over_entry:
+    en: "Take profits or stop losses would exceed the entries"
+    ru: "Объём TP или SL превысил бы объём входов"
+  rejected_opening_qty_limit:
+    en: "The entries would exceed the cycle's limit"
+    ru: "Объём входов превысил бы лимит цикла"
+  rejected_not_above_filled:
+    en: "The volume must be above what is filled"
+    ru: "Объём должен быть больше исполненного"
+  rejected_cycle_not_active:
+    en: "The cycle no longer takes orders"
+    ru: "Цикл больше не принимает заявки"
+  rejected_order_not_waiting:
+    en: "The order is already executing or done"
+    ru: "Заявка уже исполняется или завершена"
+  rejected_gone:
+    en: "The cycle or the order is no longer there"
+    ru: "Цикла или заявки больше нет"
+  rejected_asset_in_use:
+    en: "An asset of the spread is traded by another cycle"
+    ru: "Актив спреда уже торгуется в другом цикле"
+  rejected_asset_not_active:
+    en: "An asset of the spread is not trading now"
+    ru: "Актив спреда сейчас не торгуется"
+  rejected_not_authenticated:
+    en: "No connection to Finam. Check the key in Settings"
+    ru: "Нет подключения к Finam. Проверьте ключ в настройках"
+  rejected_invalid_formula:
+    en: "The spread's trading signal formula is invalid"
+    ru: "Сигнальная формула спреда невалидна"
+  no_trading_signal_formula:
+    en: "The spread has no trading signal formula, so it can't be traded."
+    ru: "У спреда нет сигнальной формулы для целей торговли — торговать им нельзя."
+  no_trading_steps:
+    en: "Asset %{ticker} has no lot and price steps, so the spread can't be traded."
+    ru: "У актива %{ticker} нет шагов лота и цены — спредом торговать нельзя."
+  no_trade_ticker:
+    en: "Asset %{ticker} has no trade ticker, so the spread can't be traded."
+    ru: "У актива %{ticker} нет торгового тикера — спредом торговать нельзя."
+  invalid_lot:
+    en: "Asset %{ticker} has a lot that can't be traded."
+    ru: "Лот актива %{ticker} нельзя торговать."
+  no_trading_assets:
+    en: "None of the spread's assets has a lot, so it can't be traded."
+    ru: "Ни у одного актива спреда нет лота — торговать им нельзя."
+  no_account:
+    en: "No account is chosen. Choose one in Settings, under «%{section}»."
+    ru: "Счёт не выбран. Выберите его в настройках, в разделе «%{section}»."
+  creating:
+    en: "A cycle for the spread is being created"
+    ru: "Цикл по спреду создаётся"
+  cycles_loading:
+    en: "Cycles are still loading"
+    ru: "Циклы ещё загружаются"
+  cycles_failed:
+    en: "Cycles didn't load; retry in the cycles panel"
+    ru: "Циклы не загрузились — повторите в панели циклов"
+  cycle_stopped:
+    en: "The cycle has stopped: continue or cancel the failed order, or delete the cycle"
+    ru: "Цикл остановлен: продолжите или отмените ошибочную заявку либо удалите цикл"
+  several_cycles:
+    en: "The spread has more than one unfinished cycle"
+    ru: "У спреда несколько незавершённых циклов"
+  no_group:
+    en: "The cycle has no group for orders"
+    ru: "У цикла нет группы для заявок"
+Panels:
+  dom:
+    en: DOM
+    ru: Стакан
+SyntheticDom:
+  volume:
+    en: "Volume, lots"
+    ru: "Объём, лоты"
+  price:
+    en: "Spread"
+    ru: "Спред"
+  orders:
+    en: "Orders"
+    ru: "Заявки"
+  compression:
+    en: "Compression: price step is the base tick times this"
+    ru: "Сжатие: шаг цены — базовый тик, умноженный на это число"
+  recenter:
+    en: "Center on best prices"
+    ru: "Центрировать по лучшим ценам"
+  recenter_hint:
+    en: "Center on best prices (middle mouse button)"
+    ru: "Центрировать по лучшим ценам (средняя кнопка мыши)"
+  beyond_order:
+    en: "%{order} — %{lots} at %{price}"
+    ru: "%{order} — %{lots} по %{price}"
+  ruler_hint:
+    en: "Σ / AVG — hover a level"
+    ru: "Σ / AVG — наведите на уровень"
+  ruler_buy:
+    en: "BUY Σ %{lots}"
+    ru: "BUY Σ %{lots}"
+  ruler_sell:
+    en: "SELL Σ %{lots}"
+    ru: "SELL Σ %{lots}"
+  ruler_avg:
+    en: "AVG %{price}"
+    ru: "AVG %{price}"
+  ask_bid:
+    en: "ASK−BID %{spread}"
+    ru: "ASK−BID %{spread}"
+  best_ask:
+    en: "ASK %{price}"
+    ru: "ASK %{price}"
+  best_bid:
+    en: "BID %{price}"
+    ru: "BID %{price}"
+  mid:
+    en: "MID %{price}"
+    ru: "MID %{price}"
+  step:
+    en: "step %{step}"
+    ru: "шаг %{step}"
+  step_fixed:
+    en: "step %{step} (fixed)"
+    ru: "шаг %{step} (фикс.)"
+  step_fixed_hint:
+    en: "Step %{step} = base tick %{tick} × compression %{compression}. The base tick is fixed: the formula divides."
+    ru: "Шаг %{step} = базовый тик %{tick} × сжатие %{compression}. Базовый тик фиксирован: в формуле есть деление."
+  step_gcd_hint:
+    en: "Step %{step} = base tick %{tick} × compression %{compression}. The base tick is the GCD of the legs' contributions at current prices and can change with them."
+    ru: "Шаг %{step} = базовый тик %{tick} × сжатие %{compression}. Базовый тик — НОД вкладов ног по текущим ценам, может меняться вместе с ценами."
+  entry:
+    en: "In"
+    ru: "Вх"
+  take_profit:
+    en: "TP"
+    ru: "TP"
+  stop_loss:
+    en: "SL"
+    ru: "SL"
+  edit_order:
+    en: "Change %{order}"
+    ru: "Изменить %{order}"
+  row_orders:
+    en: "Orders at this level"
+    ru: "Заявки на этом уровне"
+  order_item:
+    en: "%{order} — %{lots}"
+    ru: "%{order} — %{lots}"
+  order_item_executing:
+    en: "%{order} — %{lots} · executing"
+    ru: "%{order} — %{lots} · исполняется"
+  order_item_locked:
+    en: "%{order} — %{lots} · unavailable"
+    ru: "%{order} — %{lots} · недоступна"
+  select_spread:
+    en: "Select a spread"
+    ru: "Выберите спред"
+  cycles_failed:
+    en: "Could not load cycles"
+    ru: "Не удалось загрузить циклы"
+  no_cycle:
+    en: "No cycle: the DOM is built from a running cycle's leg books"
+    ru: "Нет цикла: стакан строится по стаканам ног незавершённого цикла"
+  not_ready:
+    en: "The cycle is not ready"
+    ru: "Цикл не готов"
+  stopped:
+    en: "The cycle is stopped"
+    ru: "Цикл остановлен"
+  not_enough_quotes:
+    en: "Not enough quotes for one synthetic lot"
+    ru: "Недостаточно котировок для одного синтетического лота"
+  error_calculation:
+    en: "Calculation error: division by zero or overflow"
+    ru: "Ошибка расчёта: деление на ноль или переполнение"
+  error_trading_signal_formula:
+    en: "Could not read the trading signal formula"
+    ru: "Не удалось прочитать сигнальную формулу для целей торговли"
+  error_no_tickers:
+    en: "The trading signal formula has no instruments"
+    ru: "В сигнальной формуле для целей торговли нет инструментов"
+  error_unknown_ticker:
+    en: "%{ticker} in the trading signal formula matches no instrument of the cycle"
+    ru: "%{ticker} из сигнальной формулы для целей торговли не совпадает ни с одним инструментом цикла"
+  error_duplicate_ticker:
+    en: "%{ticker} occurs in the cycle more than once"
+    ru: "%{ticker} встречается в цикле несколько раз"
+  error_steps:
+    en: "%{ticker}: volume step and price step must be above zero"
+    ru: "%{ticker}: шаг объёма и шаг цены должны быть больше нуля"
+  error_lot:
+    en: "%{ticker}: the synthetic lot must be above zero"
+    ru: "%{ticker}: синтетический лот должен быть больше нуля"
+  error_no_lots:
+    en: "No instrument of the spread has a synthetic lot"
+    ru: "Ни у одного инструмента спреда нет синтетического лота"
+  error_lot_step:
+    en: "%{ticker}: the synthetic lot %{lot} must be a multiple of the volume step %{step}"
+    ru: "%{ticker}: синтетический лот %{lot} должен быть кратен шагу объёма %{step}"
+  error_crossed:
+    en: "%{ticker}: crossed order book"
+    ru: "%{ticker}: пересечённый стакан"
+  error_no_direction:
+    en: "%{ticker}: the trading signal formula does not depend on its price"
+    ru: "%{ticker}: сигнальная формула для целей торговли не зависит от его цены"
+  error_direction_changes:
+    en: "%{ticker}: the trading signal formula changes the leg's direction within the book's depth"
+    ru: "%{ticker}: сигнальная формула для целей торговли меняет направление ноги на глубине стакана"
+  error_no_tick:
+    en: "Could not find the price step of the trading signal formula"
+    ru: "Не удалось определить шаг цены по сигнальной формуле для целей торговли"
+CyclesPanel:
+  order_actions:
+    en: "Order actions"
+    ru: "Действия с заявкой"
+  deleting_order:
+    en: "Deleting…"
+    ru: "Удаление…"
+  edit_order:
+    en: "Change…"
+    ru: "Изменить…"
+  delete_order:
+    en: "Delete order…"
+    ru: "Удалить заявку…"
+  view_trades:
+    en: View trades
+    ru: Просмотр сделок
+  trades_title:
+    en: "Trades of cycle %{cycle} %{direction}, order %{order} %{side}"
+    ru: "Сделки по циклу %{cycle} %{direction}, заявке %{order} %{side}"
+  trades_loading:
+    en: Loading trades…
+    ru: Загрузка сделок…
+  trades_failed:
+    en: Could not load trades. Close the window and open it again.
+    ru: Не удалось загрузить сделки. Закройте окно и откройте снова.
+  no_trades:
+    en: No trades
+    ru: Сделок нет
+  trade_id:
+    en: id
+    ru: id
+  trade_order_id:
+    en: order_id
+    ru: order_id
+  trade_time:
+    en: Date and time
+    ru: Дата и время
+  trade_ticker:
+    en: Ticker
+    ru: Тикер
+  trade_side:
+    en: Side
+    ru: Направление
+  trade_price:
+    en: Price
+    ru: Цена
+  trade_size:
+    en: Qty
+    ru: Кол-во
+  delete_order_title:
+    en: "Delete %{order} of “%{name}”?"
+    ru: "Удалить %{order} цикла «%{name}»?"
+  delete_order_description:
+    en: "The order's unfilled volume leaves the group's budget. It can't be brought back, only placed again."
+    ru: "Неисполненный объём заявки уйдёт из бюджета группы. Вернуть её нельзя — только создать заново."
+  delete_order_failed:
+    en: "Couldn't delete %{order} of “%{name}”. Try again."
+    ru: "Не удалось удалить %{order} цикла «%{name}». Попробуйте ещё раз."
+  delete_last_entry_of_group:
+    en: "This is the group's last entry: it can't be deleted on its own, and deleting the cycle would take its other groups along."
+    ru: "Это последний вход группы: отдельно его не удалить, а удаление цикла затронет его другие группы."
+  delete_order_over_budget:
+    en: "Without this entry the group's exits would exceed its entries. Reduce the exits first."
+    ru: "Без этого входа объём выходов группы превысит объём входов. Сначала уменьшите выходы."
+  last_entry_description:
+    en: "It is the last entry, so the whole cycle will be deleted. The cycle's orders and trade history will be deleted from the terminal. Open positions may remain on the account, and orders already sent to the exchange may still be filled. The terminal will no longer track them; you will have to close them manually."
+    ru: "Это последний вход, поэтому удалится весь цикл. Заявки и история сделок цикла удалятся из терминала. На счёте могут остаться открытые позиции, а уже отправленные на биржу заявки могут исполниться. Терминал их больше не учитывает, закрывать придётся вручную."
+  tab_active:
+    en: Active cycles
+    ru: Активные циклы
+  tab_finished:
+    en: Finished cycles
+    ru: Завершённые циклы
+  spread_filter:
+    en: "Spread:"
+    ru: "Спред:"
+  filter_selected:
+    en: Selected
+    ru: Выбранный
+  filter_all:
+    en: All
+    ru: Все
+  select_spread:
+    en: Select a spread
+    ru: Выберите спред
+  no_active_cycles:
+    en: No active cycles
+    ru: Нет активных циклов
+  no_finished_cycles:
+    en: No finished cycles
+    ru: Нет завершённых циклов
+  loading:
+    en: Loading cycles…
+    ru: Загрузка циклов…
+  failed:
+    en: Could not load cycles
+    ru: Не удалось загрузить циклы
+  retry:
+    en: Retry
+    ru: Повторить
+  expand:
+    en: Expand
+    ru: Развернуть
+  collapse:
+    en: Collapse
+    ru: Свернуть
+  long:
+    en: LONG
+    ru: LONG
+  short:
+    en: SHORT
+    ru: SHORT
+  entry_volume:
+    en: Entry volume
+    ru: Объём на вход
+  filled:
+    en: Filled
+    ru: Исполнено
+  open:
+    en: Open
+    ru: Открыто
+  closed_pnl:
+    en: Closed P&L
+    ru: ФР закрытый
+  open_pnl:
+    en: Open P&L
+    ru: ФР открытый
+  cycle_active:
+    en: Active
+    ru: Активен
+  cycle_failed:
+    en: Error
+    ru: Ошибка
+  cycle_finished:
+    en: Finished
+    ru: Завершён
+  not_ready:
+    en: Not ready
+    ru: Не готов
+  group:
+    en: "G%{number}"
+    ru: "G%{number}"
+  orders_count:
+    en: "Orders: %{count}"
+    ru: "Заявок: %{count}"
+  order:
+    en: Order
+    ru: Заявка
+  side:
+    en: Side
+    ru: Сторона
+  level:
+    en: Level
+    ru: Заданный уровень
+  volume:
+    en: Volume
+    ru: Объём
+  executed:
+    en: Executed
+    ru: Исполнено
+  average_price:
+    en: Execution price
+    ru: Цена исполнения
+  commission:
+    en: Commission
+    ru: Комиссия
+  order_status:
+    en: Status
+    ru: Статус заявки
+  buy:
+    en: BUY
+    ru: BUY
+  sell:
+    en: SELL
+    ru: SELL
+  order_waiting:
+    en: Waiting
+    ru: Ожидает
+  order_executing:
+    en: Executing
+    ru: Исполняется
+  order_failed:
+    en: Error
+    ru: Ошибка
+  order_finished:
+    en: Filled
+    ru: Исполнена
+  order_deleted:
+    en: Deleted
+    ru: Удалена
+  cycle_actions:
+    en: Cycle actions
+    ru: Действия с циклом
+  group_actions:
+    en: Group actions
+    ru: Действия с группой
+  group_not_active:
+    en: "The cycle isn't running: orders can't be added to it"
+    ru: "Цикл не активен — заявки в него не добавляются"
+  deleting_cycle:
+    en: Deleting…
+    ru: Удаление…
+  delete_cycle:
+    en: Delete cycle…
+    ru: Удалить цикл…
+  delete_title:
+    en: "Delete cycle “%{name}”?"
+    ru: "Удалить цикл «%{name}»?"
+  delete_description:
+    en: "The cycle's orders and trade history will be deleted from the terminal. Open positions may remain on the account, and orders already sent to the exchange may still be filled. The terminal will no longer track them; you will have to close them manually."
+    ru: "Заявки и история сделок цикла удалятся из терминала. На счёте могут остаться открытые позиции, а уже отправленные на биржу заявки могут исполниться. Терминал их больше не учитывает, закрывать придётся вручную."
+  delete:
+    en: Delete
+    ru: Удалить
+  cancel:
+    en: Cancel
+    ru: Отмена
+  delete_failed:
+    en: "Couldn't delete cycle “%{name}”. Try again."
+    ru: "Не удалось удалить цикл «%{name}». Попробуйте ещё раз."
+SpreadChart:
+  new_cycle:
+    en: Cycle
+    ru: Цикл
+  new_cycle_tooltip:
+    en: New cycle for the spread
+    ru: Новый цикл по спреду
+  new_order:
+    en: Order
+    ru: Заявка
+  new_order_tooltip:
+    en: New order for the spread's cycle
+    ru: Новая заявка в цикл спреда
+  order_at_level:
+    en: "Order at %{level}"
+    ru: "Заявка на %{level}"
+  take_profit:
+    en: "TP"
+    ru: "TP"
+  stop_loss:
+    en: "SL"
+    ru: "SL"
+  take_profit_at_level:
+    en: "TP at %{level}"
+    ru: "TP на %{level}"
+  stop_loss_at_level:
+    en: "SL at %{level}"
+    ru: "SL на %{level}"
+  select_spread:
+    en: Select a spread
+    ru: Выберите спред
+  loading_spread:
+    en: Loading the spread…
+    ru: Загрузка спреда…
+  spread_failed:
+    en: Could not load the spread
+    ru: Не удалось загрузить спред
+  spread_missing:
+    en: The spread was not found
+    ru: Спред не найден
+  history_failed:
+    en: Could not load history
+    ru: Не удалось загрузить историю
+  no_history:
+    en: No data for this period
+    ru: Нет данных за период
+  go_to_current:
+    en: Go to current
+    ru: К текущему
+  minute_short:
+    en: 1m
+    ru: 1м
+  minute:
+    en: 1 minute
+    ru: 1 минута
+  minute_5_short:
+    en: 5m
+    ru: 5м
+  minute_5:
+    en: 5 minutes
+    ru: 5 минут
+  minute_15_short:
+    en: 15m
+    ru: 15м
+  minute_15:
+    en: 15 minutes
+    ru: 15 минут
+  minute_30_short:
+    en: 30m
+    ru: 30м
+  minute_30:
+    en: 30 minutes
+    ru: 30 минут
+  hour_short:
+    en: 1h
+    ru: 1ч
+  hour:
+    en: 1 hour
+    ru: 1 час
+  day_short:
+    en: 1D
+    ru: 1Д
+  day:
+    en: 1 day
+    ru: 1 день
+SpreadsBrowser:
+  public:
+    en: Public
+    ru: Публичные
+  mine:
+    en: Mine
+    ru: Мои
+  select_collection:
+    en: Select a collection
+    ru: Выберите коллекцию
+  collections_failed:
+    en: Could not load collections
+    ru: Не удалось загрузить коллекции
+  no_collections:
+    en: No collections
+    ru: Нет коллекций
+  no_collections_found:
+    en: No matching collections
+    ru: Ничего не найдено
+  search_collections:
+    en: Search collections
+    ru: Поиск коллекции
+  my_spreads:
+    en: All my spreads
+    ru: Все мои спреды
+  refresh:
+    en: Refresh collections
+    ru: Обновить коллекции
+  spread:
+    en: Spread
+    ru: Спред
+  loading_spreads:
+    en: Loading spreads…
+    ru: Загрузка спредов…
+  spreads_failed:
+    en: Could not load spreads
+    ru: Не удалось загрузить спреды
+  no_spreads:
+    en: No spreads in this collection
+    ru: В коллекции нет спредов
+  not_ready_to_trade:
+    en: The spread has no trading signal formula or no synthetic lot
+    ru: В спреде не заполнена сигнальная формула для целей торговли или синтетический лот
+  view_compact:
+    en: Compact
+    ru: Компактно
+  view_full:
+    en: Table
+    ru: Таблица
+  status_active:
+    en: Active
+    ru: Активен
+  status_loading:
+    en: Loading
+    ru: Загрузка
+  status_paused:
+    en: Paused
+    ru: Пауза
+  status_error:
+    en: Error
+    ru: Ошибка

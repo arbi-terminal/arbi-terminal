@@ -1,0 +1,40 @@
+syntax = "proto3";
+
+package grpc.tradeapi.v1.marketdata;
+
+import "google/protobuf/timestamp.proto";
+import "google/type/decimal.proto";
+
+service MarketDataService {
+  rpc SubscribeOrderBook(SubscribeOrderBookRequest) returns (stream SubscribeOrderBookResponse);
+}
+
+message SubscribeOrderBookRequest {
+  string symbol = 1;
+}
+
+message SubscribeOrderBookResponse {
+  repeated StreamOrderBook order_book = 1;
+}
+
+message StreamOrderBook {
+  message Row {
+    enum Action {
+      ACTION_UNSPECIFIED = 0;
+      ACTION_REMOVE = 1;
+      ACTION_ADD = 2;
+      ACTION_UPDATE = 3;
+    }
+    google.type.Decimal price = 1;
+    oneof side {
+      google.type.Decimal sell_size = 2;
+      google.type.Decimal buy_size = 3;
+    }
+    Action action = 4;
+    string mpid = 5;
+    google.protobuf.Timestamp timestamp = 6;
+  }
+  string symbol = 1;
+  repeated Row rows = 2;
+  bool is_data_snapshot = 3;
+}

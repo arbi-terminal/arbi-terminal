@@ -1,0 +1,77 @@
+use crate::shared::tokens::{Token, LexicalError};
+use crate::shared::ast;
+use rust_decimal::Decimal;
+
+grammar;
+
+pub AST: ast::AST = {
+  <value:Expression> => ast::AST(value)
+}
+
+Expression: Box<ast::Expression> = {
+  #[precedence(level="1")]
+  Term,
+  
+  #[precedence(level="2")]
+  "-" <value:Expression> => {
+    Box::new(ast::Expression::UnaryMinus(value))
+  },
+
+  #[precedence(level="3")] #[assoc(side="left")]
+  <lhs:Expression> "*" <rhs:Expression> => {
+    Box::new(ast::Expression::BinaryOperation {
+      lhs,
+      operator: ast::Operator::Mul,
+      rhs
+    })
+  },
+  <lhs:Expression> "/" <rhs:Expression> => {
+    Box::new(ast::Expression::BinaryOperation {
+      lhs,
+      operator: ast::Operator::Div,
+      rhs
+    })
+  },
+
+  #[precedence(level="4")] #[assoc(side="left")]
+  <lhs:Expression> "+" <rhs:Expression> => {
+    Box::new(ast::Expression::BinaryOperation {
+      lhs,
+      operator: ast::Operator::Add,
+      rhs
+    })
+  },
+  <lhs:Expression> "-" <rhs:Expression> => {
+    Box::new(ast::Expression::BinaryOperation {
+      lhs,
+      operator: ast::Operator::Sub,
+      rhs
+    })
+  },
+}
+
+Term: Box<ast::Expression> = {
+  <name:"placeholder"> => {
+    Box::new(ast::Expression::Placeholder(name))
+  },
+  <val:"number"> => {
+    Box::new(ast::Expression::Number(val))
+  },
+  "(" <Expression> ")",
+}
+
+extern {
+  type Location = usize;
+  type Error = LexicalError;
+
+  enum Token {
+    "placeholder" => Token::Placeholder(<String>),
+    "number" => Token::Number(<Decimal>),
+    "(" => Token::LParen,
+    ")" => Token::RParen,
+    "+" => Token::Plus,
+    "-" => Token::Minus,
+    "*" => Token::Multiply,
+    "/" => Token::Divide,
+  }
+}

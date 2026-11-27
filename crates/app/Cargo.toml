@@ -1,0 +1,28 @@
+[package]
+name = "app"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "trading-terminal"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0.105"
+backend = { path = "../backend" }
+frontend = { path = "../frontend" }
+tokio = { version = "1.54.1", features = ["full"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+tracing-appender = "0.2.5"
+num_cpus = "1.17.0"
+dirs = "7.0.0"
+percent-encoding = "2.3.2"
+serde = { version = "1.0.229", features = ["derive"] }
+toml = "1.2.3+spec-1.1.0"
+url = "2.5.9"
+
+[build-dependencies]
+embed-resource = "3.0.12"
+
+

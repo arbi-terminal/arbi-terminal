@@ -1,0 +1,41 @@
+syntax = "proto3";
+
+package grpc.tradeapi.v1.auth;
+
+import "google/protobuf/timestamp.proto";
+
+service AuthService {
+  rpc Auth(AuthRequest) returns (AuthResponse);
+  rpc TokenDetails(TokenDetailsRequest) returns (TokenDetailsResponse);
+  rpc SubscribeJwtRenewal(SubscribeJwtRenewalRequest) returns (stream SubscribeJwtRenewalResponse);
+}
+
+message AuthRequest {
+  string secret = 1;
+  string source_app_id = 2;
+}
+
+message AuthResponse {
+  string token = 1;
+}
+
+message TokenDetailsRequest {
+  string token = 1;
+}
+
+message TokenDetailsResponse {
+  google.protobuf.Timestamp created_at = 1;
+  google.protobuf.Timestamp expires_at = 2;
+  reserved 3;
+  repeated string account_ids = 4;
+  bool readonly = 5;
+}
+
+message SubscribeJwtRenewalRequest {
+  string secret = 1;
+  string source_app_id = 2;
+}
+
+message SubscribeJwtRenewalResponse {
+  string token = 1;
+}

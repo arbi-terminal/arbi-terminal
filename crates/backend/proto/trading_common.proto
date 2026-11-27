@@ -1,0 +1,28 @@
+syntax = "proto3";
+package grpc.tradeapi.v1;
+import "google/protobuf/timestamp.proto";
+import "google/type/decimal.proto";
+
+enum Side {
+  SIDE_UNSPECIFIED = 0;
+  SIDE_BUY = 1;
+  SIDE_SELL = 2;
+}
+message AccountTrade {
+  message Commission {
+    google.type.Decimal value = 1;
+    string currency = 2;
+  }
+  string trade_id = 1;
+  string symbol = 2;
+  google.type.Decimal price = 3;
+  google.type.Decimal size = 4;
+  Side side = 5;
+  google.protobuf.Timestamp timestamp = 6;
+  string order_id = 7;
+  string account_id = 8;
+  string comment = 9;
+  google.type.Decimal accrued_interest = 10;
+  string currency = 11;
+  Commission commission = 12;
+}

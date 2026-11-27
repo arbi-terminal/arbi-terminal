@@ -1,0 +1,35 @@
+syntax = "proto3";
+package grpc.tradeapi.v1.assets;
+
+import "google/protobuf/wrappers.proto";
+import "google/type/interval.proto";
+
+service AssetsService {
+  rpc GetAssetParams(GetAssetParamsRequest) returns (GetAssetParamsResponse);
+  rpc Schedule(ScheduleRequest) returns (ScheduleResponse);
+}
+
+message GetAssetParamsRequest {
+  string symbol = 1;
+  string account_id = 2;
+}
+
+message GetAssetParamsResponse {
+  string symbol = 1;
+  string account_id = 2;
+  google.protobuf.BoolValue is_tradable = 12;
+}
+
+message ScheduleRequest {
+  string symbol = 1;
+}
+
+message ScheduleResponse {
+  message Sessions {
+    string type = 1;
+    google.type.Interval interval = 2;
+  }
+
+  string symbol = 1;
+  repeated Sessions sessions = 2;
+}

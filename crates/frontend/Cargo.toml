@@ -1,0 +1,17 @@
+[package]
+name = "frontend"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+backend = { path = "../backend" }
+chrono = "0.4.45"
+futures = "0.3.34"
+gpui-kit = "0.11.0"
+rust-i18n = "4.2.4"
+rust_decimal = { version = "1.43.0", features = ["serde"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+tracing = "0.1.44"
+url = "2.5.9"
+uuid = { version = "1.29.0", features = ["v4", "fast-rng", "macro-diagnostics", "serde"] }

@@ -1,0 +1,145 @@
+syntax = "proto3";
+package grpc.tradeapi.v1.orders;
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/wrappers.proto";
+import "google/type/decimal.proto";
+import "trading_common.proto";
+
+service OrdersService {
+  rpc PlaceOrder(Order) returns (OrderState);
+  rpc CancelOrder(CancelOrderRequest) returns (OrderState);
+  rpc GetOrders(OrdersRequest) returns (OrdersResponse);
+  rpc GetOrder(GetOrderRequest) returns (OrderState);
+  rpc SubscribeOrders(SubscribeOrdersRequest) returns (stream SubscribeOrdersResponse);
+  rpc SubscribeTrades(SubscribeTradesRequest) returns (stream SubscribeTradesResponse);
+}
+message GetOrderRequest {
+  string account_id = 1;
+  string order_id = 2;
+}
+message OrdersRequest { string account_id = 1; }
+message OrdersResponse { repeated OrderState orders = 1; }
+message SubscribeOrdersRequest { string account_id = 1; }
+message SubscribeOrdersResponse { repeated OrderState orders = 1; }
+message SubscribeTradesRequest { string account_id = 1; }
+message SubscribeTradesResponse { repeated AccountTrade trades = 1; }
+message CancelOrderRequest {
+  string account_id = 1;
+  string order_id = 2;
+}
+enum OrderType {
+  ORDER_TYPE_UNSPECIFIED = 0;
+  ORDER_TYPE_MARKET = 1;
+  ORDER_TYPE_LIMIT = 2;
+  ORDER_TYPE_STOP = 3;
+  ORDER_TYPE_STOP_LIMIT = 4;
+  ORDER_TYPE_MULTI_LEG = 5;
+}
+enum TimeInForce {
+  TIME_IN_FORCE_UNSPECIFIED = 0;
+  TIME_IN_FORCE_DAY = 1;
+  TIME_IN_FORCE_GOOD_TILL_CANCEL = 2;
+  TIME_IN_FORCE_GOOD_TILL_CROSSING = 3;
+  TIME_IN_FORCE_EXT = 4;
+  TIME_IN_FORCE_ON_OPEN = 5;
+  TIME_IN_FORCE_ON_CLOSE = 6;
+  TIME_IN_FORCE_IOC = 7;
+  TIME_IN_FORCE_FOK = 8;
+}
+enum StopCondition {
+  STOP_CONDITION_UNSPECIFIED = 0;
+  STOP_CONDITION_LAST_UP = 1;
+  STOP_CONDITION_LAST_DOWN = 2;
+}
+enum ValidBefore {
+  VALID_BEFORE_UNSPECIFIED = 0;
+  VALID_BEFORE_END_OF_DAY = 1;
+  VALID_BEFORE_GOOD_TILL_CANCEL = 2;
+  VALID_BEFORE_GOOD_TILL_DATE = 3;
+}
+message Order {
+  string account_id = 1;
+  string symbol = 2;
+  google.type.Decimal quantity = 3;
+  Side side = 4;
+  OrderType type = 5;
+  TimeInForce time_in_force = 6;
+  google.type.Decimal limit_price = 7;
+  google.type.Decimal stop_price = 8;
+  StopCondition stop_condition = 9;
+  repeated Leg legs = 10;
+  string client_order_id = 11;
+  ValidBefore valid_before = 12;
+  string comment = 13;
+}
+message Leg {
+  string symbol = 1;
+  google.type.Decimal quantity = 2;
+  Side side = 3;
+}
+enum OrderStatus {
+  ORDER_STATUS_UNSPECIFIED = 0;
+  ORDER_STATUS_NEW = 1;
+  ORDER_STATUS_PARTIALLY_FILLED = 2;
+  ORDER_STATUS_FILLED = 3;
+  ORDER_STATUS_DONE_FOR_DAY = 4;
+  ORDER_STATUS_CANCELED = 5;
+  ORDER_STATUS_REPLACED = 6;
+  ORDER_STATUS_PENDING_CANCEL = 7;
+  ORDER_STATUS_REJECTED = 9;
+  ORDER_STATUS_SUSPENDED = 10;
+  ORDER_STATUS_PENDING_NEW = 11;
+  ORDER_STATUS_EXPIRED = 13;
+  ORDER_STATUS_FAILED = 16;
+  ORDER_STATUS_FORWARDING = 17;
+  ORDER_STATUS_WAIT = 18;
+  ORDER_STATUS_DENIED_BY_BROKER = 19;
+  ORDER_STATUS_REJECTED_BY_EXCHANGE = 20;
+  ORDER_STATUS_WATCHING = 21;
+  ORDER_STATUS_EXECUTED = 22;
+  ORDER_STATUS_DISABLED = 23;
+  ORDER_STATUS_LINK_WAIT = 24;
+  ORDER_STATUS_SL_GUARD_TIME = 27;
+  ORDER_STATUS_SL_EXECUTED = 28;
+  ORDER_STATUS_SL_FORWARDING = 29;
+  ORDER_STATUS_TP_GUARD_TIME = 30;
+  ORDER_STATUS_TP_EXECUTED = 31;
+  ORDER_STATUS_TP_CORRECTION = 32;
+  ORDER_STATUS_TP_FORWARDING = 33;
+  ORDER_STATUS_TP_CORR_GUARD_TIME = 34;
+}
+message OrderState {
+  string order_id = 1;
+  string exec_id = 2;
+  OrderStatus status = 3;
+  Order order = 4;
+  google.protobuf.Timestamp transact_at = 5;
+  google.protobuf.Timestamp accept_at = 6;
+  google.protobuf.Timestamp withdraw_at = 7;
+  google.type.Decimal initial_quantity = 8;
+  google.type.Decimal executed_quantity = 9;
+  google.type.Decimal remaining_quantity = 10;
+  SLTPOrder sltp_order = 11;
+  string triggered_order_id = 12;
+  google.protobuf.StringValue status_description = 13;
+}
+message SLTPOrder {
+  string account_id = 1;
+  string symbol = 2;
+  Side side = 3;
+  google.type.Decimal quantity_sl = 4;
+  google.type.Decimal sl_price = 5;
+  google.type.Decimal limit_price = 6;
+  google.type.Decimal quantity_tp = 10;
+  google.type.Decimal tp_price = 11;
+  google.type.Decimal tp_guard_spread = 12;
+  int32 tp_spread_measure = 13;
+  string client_order_id = 20;
+  ValidBefore valid_before = 21;
+  google.protobuf.Timestamp valid_expiry_time = 22;
+  string comment = 23;
+  int32 sl_qty_measure = 24;
+  int32 tp_qty_measure = 25;
+  google.protobuf.Int32Value sl_guard_time = 26;
+  google.protobuf.Int32Value tp_guard_time = 27;
+}

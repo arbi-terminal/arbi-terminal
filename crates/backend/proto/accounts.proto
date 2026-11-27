@@ -1,0 +1,58 @@
+syntax = "proto3";
+package grpc.tradeapi.v1.accounts;
+import "google/protobuf/timestamp.proto";
+import "google/type/decimal.proto";
+import "google/type/money.proto";
+import "google/type/interval.proto";
+import "trading_common.proto";
+
+service AccountsService {
+  rpc GetAccount(GetAccountRequest) returns (GetAccountResponse);
+  rpc Trades(TradesRequest) returns (TradesResponse);
+  rpc SubscribeAccount(GetAccountRequest) returns (stream GetAccountResponse);
+}
+message TradesRequest {
+  string account_id = 1;
+  int32 limit = 2;
+  google.type.Interval interval = 3;
+}
+message TradesResponse { repeated AccountTrade trades = 1; }
+message GetAccountRequest { string account_id = 1; }
+message GetAccountResponse {
+  string account_id = 1;
+  string type = 2;
+  string status = 3;
+  google.type.Decimal equity = 4;
+  google.type.Decimal unrealized_profit = 5;
+  repeated Position positions = 6;
+  repeated google.type.Money cash = 7;
+  oneof portfolio {
+    MC portfolio_mc = 8;
+    MCT portfolio_mct = 9;
+    FORTS portfolio_forts = 10;
+  }
+  google.protobuf.Timestamp open_account_date = 11;
+  google.protobuf.Timestamp first_trade_date = 12;
+  google.protobuf.Timestamp first_non_trade_date = 13;
+}
+message MC {
+  google.type.Decimal available_cash = 1;
+  google.type.Decimal initial_margin = 2;
+  google.type.Decimal maintenance_margin = 3;
+}
+message MCT {}
+message FORTS {
+  google.type.Decimal available_cash = 1;
+  google.type.Decimal money_reserved = 2;
+}
+message Position {
+  string symbol = 1;
+  google.type.Decimal quantity = 2;
+  google.type.Decimal average_price = 3;
+  google.type.Decimal current_price = 4;
+  google.type.Decimal maintenance_margin = 5;
+  google.type.Decimal daily_pnl = 6;
+  google.type.Decimal unrealized_pnl = 7;
+  string current_price_currency = 8;
+  string average_price_currency = 9;
+}
