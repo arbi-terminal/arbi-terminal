@@ -382,7 +382,6 @@ impl Cycles {
 }
 
 /// The selected spread's unfinished cycle; none if it has none or several.
-/// The cycles panel highlights it, the DOM shows its book.
 pub(crate) fn selected_cycle(cycles: &[Cycle], spread_id: Option<Uuid>) -> Option<&Cycle> {
     let spread_id = spread_id?;
     let mut unfinished = cycles
@@ -407,7 +406,7 @@ pub(crate) fn cycle_created(cycle: &Cycle) -> String {
 }
 
 /// Whether an order buys or sells the spread: an entry goes the cycle's way,
-/// an exit back. The cycles panel labels it, the DOM puts it on its row.
+/// an exit back.
 pub(crate) fn order_side(direction: TradeDirection, kind: OrderKind) -> TradeDirection {
     match (kind, direction) {
         (OrderKind::Open, direction) => direction,

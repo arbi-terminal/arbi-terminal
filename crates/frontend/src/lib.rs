@@ -28,9 +28,15 @@ mod cycles_panel {
     mod trades_dialog;
     pub(crate) use self::cycles_panel::CyclesPanel;
 }
+mod execution {
+    mod execution;
+    mod formula;
+    mod lot;
+    pub(crate) use self::execution::open;
+}
 mod fees;
 mod finam_account;
-mod frontend;
+pub mod frontend;
 mod i18n;
 mod limits;
 mod main_window {
@@ -60,17 +66,21 @@ mod order_form {
     mod confirm_dialog;
     mod confirmation;
     mod create_form;
+    mod delete_dialog;
     mod draft;
     mod fields;
     mod limit_picker;
+    mod live_order;
+    mod order_badge;
     mod order_form;
     mod target;
     pub(crate) use self::{
         create_form::open_new_cycle,
-        order_form::{kind_menu, locked_text, open_edit, open_order, order_name, unavailable_text},
-        target::{
-            Deletion, EditableOrder, Locked, Target, deletion, editable, group_target, target,
-        },
+        delete_dialog::{confirm_delete_cycle, confirm_delete_order},
+        live_order::{LiveOrder, live_orders},
+        order_badge::{BADGE_WIDTH, OrderActions, order_badge, side_color},
+        order_form::{kind_menu, open_edit, open_order, order_name, unavailable_text},
+        target::{EditableOrder, Target, editable, group_target, target},
     };
 }
 mod persistence;
@@ -86,10 +96,17 @@ mod settings {
     pub(crate) use self::settings::open;
 }
 mod spread_chart {
+    mod crosshair;
+    mod history;
     mod history_query;
+    mod navigation;
+    mod order_levels;
+    mod orders;
     mod plot;
+    mod scales;
     mod series;
     mod spread_chart;
+    mod tags;
     mod ticks;
     mod timeframe;
     mod viewport;
@@ -121,8 +138,6 @@ mod synthetic_dom {
     pub(crate) use self::synthetic_dom::SyntheticDom;
 }
 mod theme;
-
-pub use frontend::Frontend;
 
 pub(crate) use i18n::{_rust_i18n_t, _rust_i18n_try_translate};
 

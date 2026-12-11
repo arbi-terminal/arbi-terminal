@@ -146,11 +146,7 @@ pub(crate) struct EditableOrder {
 }
 
 impl EditableOrder {
-    pub(crate) fn cycle_id(&self) -> Uuid {
-        self.cycle_id
-    }
-
-    pub(crate) fn delete_command(&self) -> DeleteOrder {
+    pub(super) fn delete_command(&self) -> DeleteOrder {
         DeleteOrder {
             id: self.cycle_id,
             group_id: self.group_id,
@@ -206,7 +202,7 @@ pub(crate) fn editable(
 
 /// What deleting an order comes to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Deletion {
+pub(super) enum Deletion {
     Order,
     /// Deletes the whole cycle. The order is the only entry left, nothing is
     /// filled, and the cycle has no other group. The backend refuses to leave
@@ -222,7 +218,7 @@ pub(crate) enum Deletion {
 
 /// Only an entry's unfilled part leaves the entries; exits only shrink.
 /// A sum beyond `Decimal` is left to the backend to judge.
-pub(crate) fn deletion(order: &EditableOrder) -> Deletion {
+pub(super) fn deletion(order: &EditableOrder) -> Deletion {
     if order.kind != OrderKind::Open {
         return Deletion::Order;
     }

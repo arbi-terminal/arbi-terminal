@@ -67,6 +67,7 @@ pub(super) fn orders_table(
         .into_iter()
         .map(|order| order_row(direction, order, controls(order), cx));
     Table::new()
+        .id(SharedString::from(format!("orders-{}", group.id)))
         .small()
         .child(header)
         .child(TableBody::new().children(rows))

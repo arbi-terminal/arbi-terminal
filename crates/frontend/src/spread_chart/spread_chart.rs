@@ -10,71 +10,41 @@ use backend::api::{
 };
 use chrono::Utc;
 use gpui_kit::{
+    assets::IconName,
     component::{
-        ActiveTheme as _, Disableable as _, IconName, Selectable as _, Sizable as _,
+        ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _,
         button::{Button, ButtonGroup, ButtonVariants as _},
         h_flex,
-        menu::DropdownMenu as _,
+        menu::{DropdownMenu as _, PopupMenuItem},
         spinner::Spinner,
     },
     *,
 };
-use rust_decimal::{Decimal, prelude::FromPrimitive as _};
+use rust_decimal::Decimal;
 use rust_i18n::t;
 use tracing::warn;
 use uuid::Uuid;
 
 use super::{
+    crosshair::CrosshairOrder,
+    history::{History, Loaded},
     history_query::history_query,
-    plot::{
-        ChartPoint, CrosshairOrder, Plot, PlotBounds, Scales, SharedPlotBounds, local_time,
-        rounded, tag_decimals,
-    },
-    series::{Point as SeriesPoint, SPREAD_VARIABLE, Series, value_range},
+    navigation::{self, Drag},
+    orders::{CycleOrders, cycle_orders},
+    plot::{Plot, tag_decimals},
+    scales::{PlotBounds, SharedPlotBounds},
+    series::{SPREAD_VARIABLE, Series},
+    tags::rounded,
     timeframe::Timeframe,
     viewport::Viewport,
 };
 use crate::{
     BackendAPI,
     components::Frame,
-    models::{Cycles, LiveSpreads, SelectedSpread, Selection, Watcher},
-    order_form::{self, Target},
+    execution,
+    models::{CycleList, Cycles, LiveSpreads, SelectedSpread, Selection, Watcher, selected_cycle},
+    order_form::{self, OrderActions, Target},
 };
-
-const DAY_LABEL: &str = "%d.%m.%y";
-const TIME_LABEL: &str = "%d.%m %H:%M";
-/// One wheel line zooms by this factor.
-const ZOOM_STEP: f64 = 1.15;
-/// One wheel line pans by this share of the visible span.
-const PAN_SHARE: f64 = 0.1;
-/// Pixel wheels (touchpads) give this many pixels per line.
-const PIXELS_PER_LINE: f32 = 20.;
-const MIN_FRAME: Pixels = px(4.);
-
-enum History {
-    Loading,
-    Failed,
-    Loaded {
-        points: Vec<ChartPoint>,
-        viewport: Viewport,
-        older: Older,
-        /// Index of the first point of the first load: time labels count
-        /// their steps from it, so older points put in front do not move them.
-        first_loaded: usize,
-    },
-}
-
-/// Whether history older than the loaded can still be fetched.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Older {
-    Available,
-    Loading,
-    /// The service had nothing older.
-    Exhausted,
-    /// Not retried by itself, or every move would send a request; a reload
-    /// starts over.
-    Failed,
-}
 
 /// One load of the shown spread's history: another spread or timeframe
 /// replaces it, and with it the answers of its loads (the requests
@@ -89,17 +59,6 @@ struct Shown {
     _older_task: Option<Task<()>>,
 }
 
-/// A mouse drag in the plot.
-#[derive(Clone, Copy)]
-enum Drag {
-    /// Along both axes: the line follows the hand.
-    Pan { last: Point<Pixels> },
-    Frame {
-        from: Point<Pixels>,
-        to: Point<Pixels>,
-    },
-}
-
 /// The selected spread's `spread` series over its recent history.
 pub(crate) struct SpreadChart {
     backend_api: BackendAPI,
@@ -109,6 +68,8 @@ pub(crate) struct SpreadChart {
     shown: Option<Shown>,
     /// Where «+ Order» sends the shown spread's orders; `None` with no spread.
     order_target: Option<Target>,
+    /// `None` while the shown spread has no cycle.
+    orders: Option<CycleOrders>,
     drag: Option<Drag>,
     plot_bounds: SharedPlotBounds,
     _selected_spread_changed: Subscription,
@@ -129,7 +90,7 @@ impl SpreadChart {
         });
         let live_spreads_changed =
             cx.observe(&live_spreads, |chart, _, cx| chart.live_spread_changed(cx));
-        let cycles_changed = cx.observe(&cycles, |chart, _, cx| chart.update_order_target(cx));
+        let cycles_changed = cx.observe(&cycles, |chart, _, cx| chart.update_orders(cx));
         let mut chart = Self {
             backend_api,
             selected_spread,
@@ -137,6 +98,7 @@ impl SpreadChart {
             cycles,
             shown: None,
             order_target: None,
+            orders: None,
             drag: None,
             plot_bounds: SharedPlotBounds::default(),
             _selected_spread_changed: selected_spread_changed,
@@ -147,13 +109,14 @@ impl SpreadChart {
         chart
     }
 
-    /// A new spread starts at its own timeframe; the same spread again keeps
-    /// its history and the user's timeframe.
+    /// A spread shown anew starts at its own timeframe; one still shown keeps
+    /// its history and the user's timeframe. A refresh passes through no
+    /// spread, so it starts anew.
     fn show_selected_spread(&mut self, cx: &mut Context<Self>) {
         let Some(spread) = self.selected_spread.read(cx).spread().cloned() else {
             self.shown = None;
             self.watch(None, cx);
-            self.update_order_target(cx);
+            self.update_orders(cx);
             cx.notify();
             return;
         };
@@ -180,23 +143,19 @@ impl SpreadChart {
 
     /// Moves the view, loads nothing: moving right is away from older history.
     fn go_to_current(&mut self, cx: &mut Context<Self>) {
-        if let Some(Shown {
-            history: History::Loaded {
-                points, viewport, ..
-            },
-            ..
-        }) = &mut self.shown
-        {
-            *viewport = viewport.to_latest(points.len());
-            self.drag = None;
-            cx.notify();
-        }
+        let Some(loaded) = self.loaded_mut() else {
+            return;
+        };
+        loaded.viewport = loaded.viewport.to_latest(loaded.points().len());
+        self.drag = None;
+        cx.notify();
     }
 
     /// Loads the history afresh, up to now; the view resets when it arrives.
     fn show(&mut self, spread: Rc<Spread>, timeframe: Timeframe, cx: &mut Context<Self>) {
         let query = history_query(&spread, timeframe, Utc::now());
-        let history_task = self.load_history(query, cx);
+        let history_task =
+            request_history(self.backend_api.clone(), query, Self::history_loaded, cx);
         self.watch(Some(spread.id), cx);
         self.shown = Some(Shown {
             spread,
@@ -206,20 +165,29 @@ impl SpreadChart {
             _older_task: None,
         });
         self.drag = None;
-        self.update_order_target(cx);
+        self.update_orders(cx);
         cx.notify();
     }
 
-    /// Kept, not worked out in render: the chart redraws only when the
-    /// button's state changes, not on every cycle update.
-    fn update_order_target(&mut self, cx: &mut Context<Self>) {
+    /// Where new orders go and the cycle's live ones. Kept, not worked out in
+    /// render: the chart redraws only when they change, not on every cycle
+    /// update.
+    fn update_orders(&mut self, cx: &mut Context<Self>) {
         let cycles = self.cycles.read(cx);
-        let target = self.shown.as_ref().map(|shown| {
-            let id = shown.spread.id;
-            order_form::target(cycles.list(), cycles.is_creating(id), id)
-        });
-        if target != self.order_target {
+        let spread_id = self.shown.as_ref().map(|shown| shown.spread.id);
+        let target =
+            spread_id.map(|id| order_form::target(cycles.list(), cycles.is_creating(id), id));
+        let orders = match cycles.list() {
+            CycleList::Loaded(list) => selected_cycle(list, spread_id).map(|cycle| {
+                cycle_orders(cycle, |order_id| {
+                    cycles.is_deleting(cycle.id) || cycles.is_deleting_order(order_id)
+                })
+            }),
+            CycleList::Loading | CycleList::Failed => None,
+        };
+        if target != self.order_target || orders != self.orders {
             self.order_target = target;
+            self.orders = orders;
             cx.notify();
         }
     }
@@ -230,9 +198,7 @@ impl SpreadChart {
     fn live_level(&self, cx: &App) -> Option<Decimal> {
         let shown = self.shown.as_ref()?;
         let decimals = match &shown.history {
-            History::Loaded {
-                points, viewport, ..
-            } => values_shown(points, viewport).map(tag_decimals)?,
+            History::Loaded(loaded) => loaded.values_shown().map(tag_decimals)?,
             History::Loading | History::Failed => return None,
         };
         let live = self
@@ -287,17 +253,13 @@ impl SpreadChart {
         });
     }
 
-    /// The live value updates the last bar or, past its end, opens a new one.
     /// Ignored until history is loaded: it reaches up to now, and the next
     /// event updates its last bar.
     fn live_spread_changed(&mut self, cx: &mut Context<Self>) {
         let Some(shown) = &mut self.shown else {
             return;
         };
-        let History::Loaded {
-            points, viewport, ..
-        } = &mut shown.history
-        else {
+        let History::Loaded(loaded) = &mut shown.history else {
             return;
         };
         let Some(live) = self.live_spreads.read(cx).spread(shown.spread.id) else {
@@ -306,32 +268,9 @@ impl SpreadChart {
         let (Some(&value), Some(at)) = (live.variables.get(SPREAD_VARIABLE), live.values_at) else {
             return;
         };
-        let (Some(bar), Some(last)) = (shown.timeframe.bar_start(at), points.last_mut()) else {
-            return;
-        };
-        match bar.cmp(&last.timestamp) {
-            Ordering::Less => return,
-            Ordering::Equal if last.value == value => return,
-            Ordering::Equal => last.value = value,
-            Ordering::Greater => {
-                points.push(ChartPoint {
-                    label: local_time(bar, label_format(shown.timeframe)),
-                    timestamp: bar,
-                    value,
-                });
-                *viewport = viewport.appended(points.len());
-            }
+        if loaded.apply_live(value, at, shown.timeframe) {
+            cx.notify();
         }
-        cx.notify();
-    }
-
-    fn load_history(&self, query: GetFormulaHistory, cx: &mut Context<Self>) -> Task<()> {
-        let backend_api = self.backend_api.clone();
-        cx.spawn(async move |chart, cx| {
-            let result = backend_api.get_si_formula_history(&query).await;
-            // Fails only when the panel is gone: nobody is left to show it to.
-            let _ = chart.update(cx, |chart, cx| chart.history_loaded(result, cx));
-        })
     }
 
     /// Always the answer of the current load: a new load replaces the task,
@@ -347,7 +286,7 @@ impl SpreadChart {
                     warn!(spread = %spread_id, "formula history has no spread series");
                     Series::default()
                 });
-                loaded(&series, label_format(shown.timeframe))
+                History::Loaded(Loaded::new(&series, shown.timeframe))
             }
             Err(error) => {
                 warn!(spread = %spread_id, %error, "loading formula history failed");
@@ -363,103 +302,69 @@ impl SpreadChart {
         let Some(shown) = &mut self.shown else {
             return;
         };
-        let History::Loaded {
-            points,
-            viewport,
-            older,
-            ..
-        } = &mut shown.history
-        else {
+        let History::Loaded(loaded) = &mut shown.history else {
             return;
         };
-        if *older != Older::Available || !viewport.is_near_start() {
-            return;
-        }
-        let Some(earliest) = points.first().map(|point| point.timestamp) else {
+        let Some(earliest) = loaded.start_older_load() else {
             return;
         };
         let query = history_query(&shown.spread, shown.timeframe, earliest);
-        *older = Older::Loading;
-        let backend_api = self.backend_api.clone();
-        shown._older_task = Some(cx.spawn(async move |chart, cx| {
-            let result = backend_api.get_si_formula_history(&query).await;
-            // Fails only when the panel is gone: nobody is left to show it to.
-            let _ = chart.update(cx, |chart, cx| chart.older_loaded(result, cx));
-        }));
+        shown._older_task = Some(request_history(
+            self.backend_api.clone(),
+            query,
+            Self::older_loaded,
+            cx,
+        ));
     }
 
-    /// Puts the older points in front, keeping the picture where it was. If the
-    /// view is still near the start, the next move asks again.
     fn older_loaded(&mut self, result: Result<FormulaHistory, SIError>, cx: &mut Context<Self>) {
         let Some(shown) = &mut self.shown else {
             return;
         };
         let spread_id = shown.spread.id;
-        let format = label_format(shown.timeframe);
-        let History::Loaded {
-            points,
-            viewport,
-            older,
-            first_loaded,
-        } = &mut shown.history
-        else {
+        let History::Loaded(loaded) = &mut shown.history else {
             return;
         };
-        let Some(earliest) = points.first().map(|point| point.timestamp) else {
-            return;
-        };
-        *older = match result {
+        match result {
             Ok(history) => {
                 let series = Series::from_history(history).unwrap_or_else(|| {
                     warn!(spread = %spread_id, "older formula history has no spread series");
                     Series::default()
                 });
-                let added = series.before(earliest);
-                if added.is_empty() {
-                    Older::Exhausted
-                } else {
-                    let mut merged = chart_points(added, format);
-                    merged.append(points);
-                    *points = merged;
-                    *viewport = viewport.shifted(added.len());
-                    *first_loaded += added.len();
-                    Older::Available
-                }
+                loaded.prepend_older(&series, shown.timeframe);
             }
             Err(error) => {
                 warn!(spread = %spread_id, %error, "loading older formula history failed");
-                Older::Failed
+                loaded.older_failed();
             }
-        };
+        }
         cx.notify();
     }
 
-    /// The loaded points, their viewport and how they were last drawn.
-    fn plotted(&mut self) -> Option<(&[ChartPoint], &mut Viewport, PlotBounds)> {
-        let bounds = self.plot_bounds.get()?;
-        match &mut self.shown {
-            Some(Shown {
-                history:
-                    History::Loaded {
-                        points, viewport, ..
-                    },
-                ..
-            }) => Some((points.as_slice(), viewport, bounds)),
-            _ => None,
+    fn loaded_mut(&mut self) -> Option<&mut Loaded> {
+        match &mut self.shown.as_mut()?.history {
+            History::Loaded(loaded) => Some(loaded),
+            History::Loading | History::Failed => None,
         }
     }
 
+    /// The loaded history and where the last frame drew it.
+    fn plotted(&mut self) -> Option<(&mut Loaded, PlotBounds)> {
+        let bounds = self.plot_bounds.get()?;
+        Some((self.loaded_mut()?, bounds))
+    }
+
     fn left_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        // Taken by a button on the plot, the crosshair's «+».
+        // Taken by a button on the plot: the crosshair's «+», an order badge.
         if window.default_prevented() {
             return;
         }
-        let Some((points, viewport, bounds)) = self.plotted() else {
+        let Some((loaded, bounds)) = self.plotted() else {
             return;
         };
         if bounds.is_over_value_axis(event.position) {
             if event.click_count >= 2 {
-                *viewport = viewport.fit_values();
+                loaded.viewport = loaded.viewport.fit_values();
                 cx.notify();
             }
             return;
@@ -468,7 +373,7 @@ impl SpreadChart {
             return;
         }
         if event.click_count >= 2 {
-            *viewport = Viewport::reset(points.len());
+            loaded.viewport = Viewport::reset(loaded.points().len());
             self.drag = None;
             self.load_older_if_near(cx);
         } else {
@@ -479,8 +384,12 @@ impl SpreadChart {
         cx.notify();
     }
 
-    fn right_down(&mut self, event: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let Some((_, _, bounds)) = self.plotted() else {
+    fn right_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        // Taken by a button on the plot.
+        if window.default_prevented() {
+            return;
+        }
+        let Some((_, bounds)) = self.plotted() else {
             return;
         };
         if bounds.is_over_area(event.position) {
@@ -504,21 +413,15 @@ impl SpreadChart {
         }
         self.drag = match drag {
             Drag::Pan { last } => {
-                if let Some((points, viewport, bounds)) = self.plotted() {
-                    let area = bounds.area.size;
-                    // The range seen before this move, fitted or the user's.
-                    if let Some(values) = values_shown(points, viewport) {
-                        let height = area.height.as_f32().max(1.);
-                        let rise = (event.position.y - last.y).as_f32() / height;
-                        if let Some(share) =
-                            Decimal::from_f32(rise).filter(|share| !share.is_zero())
-                        {
-                            *viewport = viewport.pan_values(share, values);
-                        }
-                    }
-                    let width = area.width.as_f32().max(1.);
-                    let shift = f64::from((event.position.x - last.x).as_f32() / width);
-                    *viewport = viewport.pan(-shift * viewport.span(), points.len());
+                if let Some((loaded, bounds)) = self.plotted() {
+                    loaded.viewport = navigation::panned(
+                        loaded.viewport,
+                        loaded.values_shown(),
+                        loaded.points().len(),
+                        bounds.area.size,
+                        last,
+                        event.position,
+                    );
                 }
                 self.load_older_if_near(cx);
                 Some(Drag::Pan {
@@ -546,71 +449,39 @@ impl SpreadChart {
         cx.notify();
     }
 
-    /// A frame thinner than `MIN_FRAME` either way is a slip, not a zoom.
     fn zoom_to_frame(&mut self, from: Point<Pixels>, to: Point<Pixels>) {
-        if (to.x - from.x).abs() < MIN_FRAME || (to.y - from.y).abs() < MIN_FRAME {
-            return;
-        }
-        let Some((points, viewport, bounds)) = self.plotted() else {
+        let Some((loaded, bounds)) = self.plotted() else {
             return;
         };
-        let Some(values) = values_shown(points, viewport) else {
+        let Some(values) = loaded.values_shown() else {
             return;
         };
-        let scales = Scales::new(bounds.area.size, viewport, values);
-        let area = bounds.area;
-        let local = |position: Point<Pixels>| {
-            let x = (position.x - area.left())
-                .as_f32()
-                .max(0.)
-                .min(scales.width());
-            let y = (position.y - area.top())
-                .max(Pixels::ZERO)
-                .min(area.size.height);
-            (scales.index(x), scales.value(y.as_f32()))
-        };
-        let ((start, top), (end, bottom)) = (local(from), local(to));
-        if let (Some(top), Some(bottom)) = (top, bottom) {
-            *viewport = viewport.zoom_to(
-                (start, end),
-                (top.min(bottom), top.max(bottom)),
-                points.len(),
-            );
+        let len = loaded.points().len();
+        if let Some(viewport) =
+            navigation::framed(loaded.viewport, values, len, bounds.area, from, to)
+        {
+            loaded.viewport = viewport;
         }
     }
 
     fn scroll(&mut self, event: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let lines = wheel_lines(&event.delta);
-        let Some((points, viewport, bounds)) = self.plotted() else {
-            return;
-        };
+        let lines = navigation::wheel_lines(&event.delta);
         if lines == 0. {
             return;
         }
-        let Some(values) = values_shown(points, viewport) else {
+        let Some((loaded, bounds)) = self.plotted() else {
             return;
         };
-        let len = points.len();
-        let scales = Scales::new(bounds.area.size, viewport, values);
-        let local = event.position - bounds.area.origin;
-        let factor = ZOOM_STEP.powf(-f64::from(lines));
+        let Some(values) = loaded.values_shown() else {
+            return;
+        };
+        let (viewport, len) = (loaded.viewport, loaded.points().len());
         if bounds.is_over_value_axis(event.position) {
-            if let (Some(anchor), Some(factor)) =
-                (scales.value(local.y.as_f32()), Decimal::from_f64(factor))
-            {
-                *viewport = viewport.zoom_values(factor, anchor, values);
-            }
+            loaded.viewport =
+                navigation::values_zoomed(viewport, values, bounds.area, lines, event.position);
         } else if bounds.is_over_area(event.position) {
-            *viewport = if event.modifiers.shift {
-                viewport.pan(f64::from(lines) * PAN_SHARE * viewport.span(), len)
-            } else {
-                let anchor = if event.modifiers.control {
-                    scales.index(local.x.as_f32())
-                } else {
-                    viewport.end()
-                };
-                viewport.zoom_time(factor, anchor, len)
-            };
+            loaded.viewport =
+                navigation::time_scrolled(viewport, values, len, bounds.area, lines, event);
             self.load_older_if_near(cx);
         } else {
             return;
@@ -619,13 +490,7 @@ impl SpreadChart {
         cx.notify();
     }
 
-    fn plot(
-        &self,
-        points: &[ChartPoint],
-        viewport: &Viewport,
-        first_loaded: usize,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn plot(&self, loaded: &Loaded, cx: &mut Context<Self>) -> AnyElement {
         let frame = match self.drag {
             Some(Drag::Frame { from, to }) => Some((from, to)),
             _ => None,
@@ -646,17 +511,25 @@ impl SpreadChart {
                 exits,
             })
         });
-        let plot = values_shown(points, viewport).map(|values| {
+        let plot = loaded.values_shown().map(|values| {
             Plot::new(
-                points,
-                *viewport,
+                loaded.points(),
+                loaded.viewport,
                 values,
-                first_loaded,
+                loaded.first_loaded(),
                 self.plot_bounds.clone(),
             )
             .frame(frame)
             .interactive(self.drag.is_none())
             .order(order)
+            .orders(self.orders.as_ref().map(|orders| {
+                let actions = OrderActions {
+                    backend_api: self.backend_api.clone(),
+                    cycles: self.cycles.clone(),
+                    cycle_name: orders.cycle_name.clone().into(),
+                };
+                (orders, actions)
+            }))
         });
         div()
             .size_full()
@@ -722,6 +595,40 @@ impl SpreadChart {
         }
     }
 
+    /// «⋯» beside the spread's name. While the spread reloads the header shows
+    /// no spread, so the button has no busy state of its own.
+    fn spread_actions(&self, spread: &Rc<Spread>) -> AnyElement {
+        let label = t!("SpreadChart.spread_actions").to_string();
+        let (spread, cycles) = (spread.clone(), self.cycles.clone());
+        let selected_spread = self.selected_spread.clone();
+        Button::new("spread-chart-spread-actions")
+            .outline()
+            .small()
+            .icon(IconName::Ellipsis)
+            .accessibility_label(label.clone())
+            .tooltip(label)
+            .dropdown_menu(move |menu, _, _| {
+                let (spread, cycles) = (spread.clone(), cycles.clone());
+                let selected_spread = selected_spread.clone();
+                menu.item(
+                    PopupMenuItem::new(t!("Execution.open").to_string())
+                        .icon(IconName::SlidersHorizontal)
+                        .on_click(move |_, window, cx| {
+                            execution::open(&spread, &cycles, window, cx)
+                        }),
+                )
+                .item(
+                    PopupMenuItem::new(t!("SpreadChart.refresh_spread").to_string())
+                        .icon(IconName::RefreshCw)
+                        .on_click(move |_, _, cx| {
+                            selected_spread
+                                .update(cx, |selected_spread, cx| selected_spread.reload(cx))
+                        }),
+                )
+            })
+            .into_any_element()
+    }
+
     fn header(&self, cx: &mut Context<Self>) -> AnyElement {
         let Some(shown) = &self.shown else {
             let text = match self.selected_spread.read(cx).selection() {
@@ -744,19 +651,21 @@ impl SpreadChart {
             .xsmall()
             .icon(IconName::ArrowRight)
             .tooltip(t!("SpreadChart.go_to_current").to_string())
-            .disabled(!matches!(shown.history, History::Loaded { .. }))
+            .disabled(!matches!(shown.history, History::Loaded(_)))
             .on_click(cx.listener(|chart, _, _, cx| chart.go_to_current(cx)));
         let new_order = self.new_order_button(&shown.spread, cx);
+        let spread_actions = self.spread_actions(&shown.spread);
         h_flex()
             .w_full()
             .justify_between()
             .gap_2()
             .child(
-                div()
+                h_flex()
                     .flex_1()
                     .min_w_0()
-                    .truncate()
-                    .child(shown.spread.name.clone()),
+                    .gap_1()
+                    .child(div().min_w_0().truncate().child(shown.spread.name.clone()))
+                    .child(spread_actions),
             )
             .child(
                 h_flex()
@@ -775,39 +684,17 @@ impl SpreadChart {
     }
 }
 
-fn label_format(timeframe: Timeframe) -> &'static str {
-    match timeframe {
-        Timeframe::Day => DAY_LABEL,
-        _ => TIME_LABEL,
-    }
-}
-
-fn loaded(series: &Series, label_format: &str) -> History {
-    let points = chart_points(series.points(), label_format);
-    History::Loaded {
-        viewport: Viewport::reset(points.len()),
-        points,
-        older: Older::Available,
-        first_loaded: 0,
-    }
-}
-
-fn chart_points(points: &[SeriesPoint], label_format: &str) -> Vec<ChartPoint> {
-    points
-        .iter()
-        .map(|point| ChartPoint {
-            label: local_time(point.timestamp, label_format),
-            timestamp: point.timestamp,
-            value: point.value,
-        })
-        .collect()
-}
-
-/// The user's value range, or one fitted to the points between the edges.
-fn values_shown(points: &[ChartPoint], viewport: &Viewport) -> Option<(Decimal, Decimal)> {
-    viewport.values().or_else(|| {
-        let inside = points.get(viewport.inside(points.len())?)?;
-        value_range(inside.iter().map(|point| point.value))
+/// The answer goes to `answered`, unless the panel is gone by then.
+fn request_history(
+    backend_api: BackendAPI,
+    query: GetFormulaHistory,
+    answered: fn(&mut SpreadChart, Result<FormulaHistory, SIError>, &mut Context<SpreadChart>),
+    cx: &mut Context<SpreadChart>,
+) -> Task<()> {
+    cx.spawn(async move |chart, cx| {
+        let result = backend_api.get_si_formula_history(&query).await;
+        // Fails only when the panel is gone: nobody is left to show it to.
+        let _ = chart.update(cx, |chart, cx| answered(chart, result, cx));
     })
 }
 
@@ -819,19 +706,6 @@ fn direction_at(level: Option<Decimal>, live: Option<Decimal>) -> Option<TradeDi
         Ordering::Greater => Some(TradeDirection::Sell),
         Ordering::Equal => None,
     }
-}
-
-/// Wheel up is positive.
-fn wheel_lines(delta: &ScrollDelta) -> f32 {
-    let (x, y) = match delta {
-        ScrollDelta::Lines(lines) => (lines.x, lines.y),
-        ScrollDelta::Pixels(pixels) => (
-            pixels.x.as_f32() / PIXELS_PER_LINE,
-            pixels.y.as_f32() / PIXELS_PER_LINE,
-        ),
-    };
-    // Some systems turn Shift + wheel into a sideways scroll.
-    if y != 0. { y } else { x }
 }
 
 fn centered(child: impl IntoElement) -> AnyElement {
@@ -850,7 +724,7 @@ impl Render for SpreadChart {
         let (danger, muted) = (theme.danger, theme.muted_foreground);
         let message =
             |text: String, color: Hsla| centered(div().text_sm().text_color(color).child(text));
-        let body = match &self.shown {
+        let body = match self.shown.as_ref().map(|shown| &shown.history) {
             None => match self.selected_spread.read(cx).selection() {
                 Selection::Loading(_) => centered(Spinner::new()),
                 Selection::Failed(_) => {
@@ -861,28 +735,12 @@ impl Render for SpreadChart {
                 }
                 Selection::None | Selection::Loaded(_) => div().into_any_element(),
             },
-            Some(Shown {
-                history: History::Loading,
-                ..
-            }) => centered(Spinner::new()),
-            Some(Shown {
-                history: History::Failed,
-                ..
-            }) => message(t!("SpreadChart.history_failed").to_string(), danger),
-            Some(Shown {
-                history: History::Loaded { points, .. },
-                ..
-            }) if points.is_empty() => message(t!("SpreadChart.no_history").to_string(), muted),
-            Some(Shown {
-                history:
-                    History::Loaded {
-                        points,
-                        viewport,
-                        first_loaded,
-                        ..
-                    },
-                ..
-            }) => self.plot(points, viewport, *first_loaded, cx),
+            Some(History::Loading) => centered(Spinner::new()),
+            Some(History::Failed) => message(t!("SpreadChart.history_failed").to_string(), danger),
+            Some(History::Loaded(loaded)) if loaded.points().is_empty() => {
+                message(t!("SpreadChart.no_history").to_string(), muted)
+            }
+            Some(History::Loaded(loaded)) => self.plot(loaded, cx),
         };
         Frame::new(body).header(self.header(cx))
     }

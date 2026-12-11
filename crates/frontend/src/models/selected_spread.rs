@@ -9,7 +9,7 @@ use crate::BackendAPI;
 
 pub(crate) enum Selection {
     None,
-    /// Chosen by id (a cycle's spread) and being fetched.
+    /// Chosen and being fetched.
     Loading(Uuid),
     Loaded(Rc<Spread>),
     Failed(Uuid),
@@ -58,28 +58,28 @@ impl SelectedSpread {
         }
     }
 
-    /// Choosing the same spread again changes nothing: a view that shows the
-    /// selection and reports it back does not loop.
-    pub(crate) fn select(&mut self, spread: Rc<Spread>, cx: &mut Context<Self>) {
-        if self.spread().is_some_and(|current| current.id == spread.id) {
-            return;
-        }
-        self.selection = Selection::Loaded(spread);
-        self._load_task = None;
-        cx.notify();
-    }
-
     /// Fetches the spread; the same one loaded or on its way is not fetched
-    /// again, one that failed or was missing is.
+    /// again, one that failed or was missing is. So a view that shows the
+    /// selection and reports it back does not loop.
     pub(crate) fn select_id(&mut self, id: Uuid, cx: &mut Context<Self>) {
         let wanted = match &self.selection {
             Selection::Loading(current) => *current != id,
             Selection::Loaded(spread) => spread.id != id,
             Selection::None | Selection::Failed(_) | Selection::Missing(_) => true,
         };
-        if !wanted {
-            return;
+        if wanted {
+            self.fetch(id, cx);
         }
+    }
+
+    /// Fetches the loaded spread afresh: SI may have changed it since.
+    pub(crate) fn reload(&mut self, cx: &mut Context<Self>) {
+        if let Some(id) = self.spread().map(|spread| spread.id) {
+            self.fetch(id, cx);
+        }
+    }
+
+    fn fetch(&mut self, id: Uuid, cx: &mut Context<Self>) {
         self.selection = Selection::Loading(id);
         let backend_api = self.backend_api.clone();
         self._load_task = Some(cx.spawn(async move |selected_spread, cx| {

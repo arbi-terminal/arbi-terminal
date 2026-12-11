@@ -18,7 +18,7 @@ use crate::{
 };
 
 const SPREADS_INITIAL_WIDTH: Rems = rems(16.);
-const DOM_INITIAL_WIDTH: Rems = rems(18.);
+const DOM_INITIAL_WIDTH: Rems = rems(19.25);
 const CYCLES_INITIAL_HEIGHT: Rems = rems(10.);
 
 /// Bumped when a saved layout can no longer be restored. `DockArea::load`

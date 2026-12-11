@@ -14,9 +14,8 @@ use gpui_kit::{
         button::{Button, ButtonVariants as _},
         h_flex,
         input::{InputEvent, InputState, NumberInputEvent},
-        menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenuItem},
+        menu::ContextMenuExt as _,
         spinner::Spinner,
-        tag::Tag,
         tooltip::Tooltip,
         v_flex,
     },
@@ -34,7 +33,7 @@ use super::{
     book::{BookError, BookSide, SyntheticBook, format_price, synthetic_book},
     compression::{self, CompressionEvent, CompressionPicker},
     ladder::{HALF_ROWS, Ladder},
-    orders::{RowOrder, RowOrders, row_orders},
+    orders::row_orders,
     ruler::Ruler,
     status::{ruler_row, status_row},
 };
@@ -42,13 +41,13 @@ use crate::{
     BackendAPI,
     components::Frame,
     models::{CycleList, Cycles, SelectedSpread, cycle_label, selected_cycle},
-    order_form::{self, EditableOrder, Locked, Target},
+    order_form::{self, LiveOrder, OrderActions, Target, live_orders, order_badge},
     persistence,
 };
 
 const ROW_HEIGHT: Rems = rems(1.25);
 /// The ruler row keeps to the ladder's columns.
-pub(super) const ORDERS_WIDTH: Rems = rems(5.);
+pub(super) const ORDERS_WIDTH: Rems = order_form::BADGE_WIDTH;
 /// Ladder rows per line of a mouse wheel. A touchpad scrolls in pixels and
 /// does not use it.
 const ROWS_PER_LINE: Decimal = Decimal::from_parts(3, 0, 0, false, 0);
@@ -80,8 +79,8 @@ enum Content {
     Book {
         book: SyntheticBook,
         /// By row price, on the book's grid.
-        orders: BTreeMap<Decimal, RowOrders>,
-        /// For the title of an order's edit form.
+        orders: BTreeMap<Decimal, Vec<LiveOrder>>,
+        /// As the forms and dialogs name the cycle.
         cycle_name: SharedString,
     },
 }
@@ -240,7 +239,9 @@ impl SyntheticDom {
                 if reading {
                     Content::Loading
                 } else {
-                    cycle_content(cycle, self.compression)
+                    cycle_content(cycle, self.compression, |order_id| {
+                        cycles.is_deleting(cycle.id) || cycles.is_deleting_order(order_id)
+                    })
                 },
             ),
         };
@@ -509,7 +510,7 @@ impl SyntheticDom {
     fn ladder_rows(
         &self,
         book: &SyntheticBook,
-        orders: &BTreeMap<Decimal, RowOrders>,
+        orders: &BTreeMap<Decimal, Vec<LiveOrder>>,
         cycle_name: &SharedString,
         window: &Window,
         cx: &mut Context<Self>,
@@ -525,7 +526,7 @@ impl SyntheticDom {
                     price,
                     ask: book.lots(BookSide::Ask, price),
                     bid: book.lots(BookSide::Bid, price),
-                    orders: orders.get(&price),
+                    orders: orders.get(&price).map(Vec::as_slice),
                 });
                 Some((position, content))
             })
@@ -569,7 +570,11 @@ impl SyntheticDom {
             best: [book.best(BookSide::Ask), book.best(BookSide::Bid)],
             clickable: self.takes_orders(),
             step,
-            cycle_name: cycle_name.clone(),
+            actions: OrderActions {
+                backend_api: self.backend_api.clone(),
+                cycles: self.cycles.clone(),
+                cycle_name: cycle_name.clone(),
+            },
         };
         let to_centre = row_height.as_f32() * (drawn as f32 + 0.5);
         // Measured after layout; a new height draws again once this frame
@@ -630,7 +635,8 @@ impl SyntheticDom {
             .into_any_element()
     }
 
-    /// `position` only tells the rows apart for their click state.
+    /// `position` keys the row's element state: its click, and the «+N»
+    /// list, which closes when its order scrolls to another row.
     fn row(
         &self,
         position: usize,
@@ -638,9 +644,14 @@ impl SyntheticDom {
         look: &Look,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let orders = row
-            .orders
-            .and_then(|orders| self.orders_cell(row.price, orders, look, cx));
+        let orders = row.orders.and_then(|orders| {
+            order_badge(
+                orders,
+                &look.actions,
+                t!("SyntheticDom.row_orders").into(),
+                cx,
+            )
+        });
         let theme = cx.theme();
         let (best_fill, hover_fill, muted, info) = (
             theme.secondary,
@@ -688,7 +699,7 @@ impl SyntheticDom {
         let row = h_flex()
             .id(("dom-row", position))
             .h(ROW_HEIGHT)
-            .px_2()
+            .pl_2()
             .gap_2()
             .text_sm()
             .when_some(measured_fill, |this, color| {
@@ -729,10 +740,11 @@ impl SyntheticDom {
                     .w(ORDERS_WIDTH)
                     .justify_end()
                     .overflow_hidden()
-                    // The whole cell, not only the button: a near miss
+                    // The whole cell, not only the buttons: a near miss
                     // would open a new order.
                     .when(orders.is_some(), |this| {
-                        this.on_click(|_, _, cx| cx.stop_propagation())
+                        this.cursor_default()
+                            .on_click(|_, _, cx| cx.stop_propagation())
                     })
                     .children(orders),
             )
@@ -747,7 +759,7 @@ impl SyntheticDom {
         };
         let backend_api = self.backend_api.clone();
         let cycles = self.cycles.clone();
-        let name = look.cycle_name.clone();
+        let name = look.actions.cycle_name.clone();
         row.context_menu(move |menu, _, _| {
             order_form::kind_menu(
                 menu,
@@ -761,146 +773,6 @@ impl SyntheticDom {
         })
         .into_any_element()
     }
-
-    /// The first kind with its lots and «+N» for the rest: several kinds do
-    /// not fit, and none is cut off unseen; lots too long for the cell end
-    /// in «…». One order opens its edit form, several a menu of them.
-    /// Keyed by price inside a row keyed by position: a scroll changes the
-    /// pair, so an open menu closes rather than stay over other orders.
-    fn orders_cell(
-        &self,
-        price: Decimal,
-        orders: &RowOrders,
-        look: &Look,
-        cx: &Context<Self>,
-    ) -> Option<AnyElement> {
-        let mut kinds = orders.kinds();
-        let (kind, lots) = kinds.next()?;
-        let more = kinds.count();
-        let id = SharedString::from(format!("dom-orders-{}", price.normalize()));
-        let button = Button::new(id)
-            .ghost()
-            .xsmall()
-            .min_w_0()
-            // Kit buttons never shrink; this one gives way so its lots
-            // can end in «…».
-            .flex_shrink(1.)
-            .child(
-                div()
-                    .min_w_0()
-                    .truncate()
-                    .text_color(cx.theme().info)
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(lots.normalize().to_string()),
-            )
-            .child(kind_tag(kind).flex_none())
-            .when(more > 0, |this| {
-                this.child(
-                    Tag::secondary()
-                        .outline()
-                        .small()
-                        .flex_none()
-                        .child(format!("+{more}")),
-                )
-            });
-        Some(match orders.orders() {
-            [order] => self.one_order(button, order, look),
-            several => self.order_menu(button, several, look),
-        })
-    }
-
-    fn one_order(&self, button: Button, order: &RowOrder, look: &Look) -> AnyElement {
-        let name = order_form::order_name(order.kind, order.number);
-        match order.edit {
-            Ok(target) => {
-                let tooltip = t!("SyntheticDom.edit_order", order = name.as_str()).to_string();
-                let edit = self.edit_request(target, name, look);
-                button
-                    .tooltip(tooltip)
-                    .on_click(move |_, window, cx| edit.open(window, cx))
-                    .into_any_element()
-            }
-            Err(reason) => button
-                .disabled(true)
-                .tooltip(order_form::locked_text(reason))
-                .into_any_element(),
-        }
-    }
-
-    /// An order that cannot change is listed disabled.
-    fn order_menu(&self, button: Button, orders: &[RowOrder], look: &Look) -> AnyElement {
-        let items: Vec<(String, Option<EditRequest>)> = orders
-            .iter()
-            .map(|order| {
-                let name = order_form::order_name(order.kind, order.number);
-                let lots = order.left.normalize().to_string();
-                let order_name = name.as_str();
-                let label = match order.edit {
-                    Ok(_) => t!("SyntheticDom.order_item", order = order_name, lots = lots),
-                    Err(Locked::Executing) => t!(
-                        "SyntheticDom.order_item_executing",
-                        order = order_name,
-                        lots = lots
-                    ),
-                    Err(_) => t!(
-                        "SyntheticDom.order_item_locked",
-                        order = order_name,
-                        lots = lots
-                    ),
-                }
-                .to_string();
-                let edit = order
-                    .edit
-                    .ok()
-                    .map(|target| self.edit_request(target, name, look));
-                (label, edit)
-            })
-            .collect();
-        button
-            .tooltip(t!("SyntheticDom.row_orders").to_string())
-            .dropdown_menu(move |menu, _, _| {
-                items.iter().fold(menu, |menu, (label, edit)| {
-                    let item = PopupMenuItem::new(label.clone());
-                    menu.item(match edit.clone() {
-                        Some(edit) => item.on_click(move |_, window, cx| edit.open(window, cx)),
-                        None => item.disabled(true),
-                    })
-                })
-            })
-            .into_any_element()
-    }
-
-    fn edit_request(&self, order: EditableOrder, order_name: String, look: &Look) -> EditRequest {
-        EditRequest {
-            backend_api: self.backend_api.clone(),
-            order,
-            order_name,
-            cycle_name: look.cycle_name.clone(),
-        }
-    }
-}
-
-/// What a click on an order needs, cloned into its handler.
-#[derive(Clone)]
-struct EditRequest {
-    backend_api: BackendAPI,
-    order: EditableOrder,
-    /// From `order_form::order_name`.
-    order_name: String,
-    cycle_name: SharedString,
-}
-
-impl EditRequest {
-    fn open(&self, window: &mut Window, cx: &mut App) {
-        order_form::open_edit(
-            self.backend_api.clone(),
-            self.order,
-            &self.order_name,
-            &self.cycle_name,
-            window,
-            cx,
-        );
-    }
 }
 
 /// What every row of one ladder draws by.
@@ -913,7 +785,7 @@ struct Look {
     best: [Option<Decimal>; 2],
     clickable: bool,
     step: Decimal,
-    cycle_name: SharedString,
+    actions: OrderActions,
 }
 
 /// One price of the grid: whole lots on each side, if occupied, and the
@@ -922,7 +794,7 @@ struct Row<'a> {
     price: Decimal,
     ask: Option<Decimal>,
     bid: Option<Decimal>,
-    orders: Option<&'a RowOrders>,
+    orders: Option<&'a [LiveOrder]>,
 }
 
 impl Row<'_> {
@@ -951,12 +823,12 @@ fn visible_half(height: Pixels, row_height: Pixels) -> i64 {
 fn edge_marker<'a>(
     id: &'static str,
     arrow: &str,
-    beyond: impl Iterator<Item = (&'a Decimal, &'a RowOrders)>,
+    beyond: impl Iterator<Item = (&'a Decimal, &'a Vec<LiveOrder>)>,
     step: Decimal,
     cx: &App,
 ) -> Option<AnyElement> {
     let lines: Vec<String> = beyond
-        .flat_map(|(price, row)| row.orders().iter().map(move |order| (price, order)))
+        .flat_map(|(price, row)| row.iter().map(move |order| (price, order)))
         .map(|(price, order)| {
             t!(
                 "SyntheticDom.beyond_order",
@@ -984,7 +856,9 @@ fn edge_marker<'a>(
     )
 }
 
-fn cycle_content(cycle: &Cycle, compression: u32) -> Content {
+/// `deleting` tells, by order id, whether the order or its cycle is being
+/// deleted.
+fn cycle_content(cycle: &Cycle, compression: u32, deleting: impl Fn(Uuid) -> bool) -> Content {
     if cycle.status == CycleStatus::Failed {
         return Content::Message(Message::Stopped);
     }
@@ -995,7 +869,7 @@ fn cycle_content(cycle: &Cycle, compression: u32) -> Content {
         Err(error) => Content::Failed(error),
         Ok(book) if book.is_empty() => Content::Message(Message::NotEnoughQuotes),
         Ok(book) => {
-            let orders = row_orders(cycle, book.display_step());
+            let orders = row_orders(live_orders(cycle, deleting), book.display_step());
             Content::Book {
                 book,
                 orders,
@@ -1005,23 +879,13 @@ fn cycle_content(cycle: &Cycle, compression: u32) -> Content {
     }
 }
 
-/// By kind, not by side: an exit's kind tells its purpose.
-fn kind_tag(kind: OrderKind) -> Tag {
-    let (tag, text) = match kind {
-        OrderKind::Open => (Tag::info(), t!("SyntheticDom.entry")),
-        OrderKind::TakeProfit => (Tag::success(), t!("SyntheticDom.take_profit")),
-        OrderKind::StopLoss => (Tag::warning(), t!("SyntheticDom.stop_loss")),
-    };
-    tag.outline().small().child(text.to_string())
-}
-
 /// `above` marks orders past the top edge, before «Orders».
 fn column_heads(above: Option<AnyElement>, cx: &App) -> Div {
     let theme = cx.theme();
     h_flex()
         .flex_none()
         .h(ROW_HEIGHT)
-        .px_2()
+        .pl_2()
         .gap_2()
         .text_xs()
         .bg(theme.table_head)
@@ -1042,6 +906,7 @@ fn column_heads(above: Option<AnyElement>, cx: &App) -> Div {
             h_flex()
                 .flex_none()
                 .w(ORDERS_WIDTH)
+                .pr_1()
                 .justify_end()
                 .gap_1()
                 // The marker first: the label keeps its place over the orders.

@@ -175,10 +175,19 @@ OrderForm:
   order_open:
     en: "Entry %{number}"
     ru: "Вход %{number}"
+  order_open_short:
+    en: "EN %{number}"
+    ru: "ВХ %{number}"
   order_take_profit:
     en: "TP %{number}"
     ru: "TP %{number}"
   order_stop_loss:
+    en: "SL %{number}"
+    ru: "SL %{number}"
+  order_take_profit_short:
+    en: "TP %{number}"
+    ru: "TP %{number}"
+  order_stop_loss_short:
     en: "SL %{number}"
     ru: "SL %{number}"
   title_edit:
@@ -268,6 +277,42 @@ OrderForm:
   cancel:
     en: "Cancel"
     ru: "Отмена"
+  delete:
+    en: Delete
+    ru: Удалить
+  delete_order_title:
+    en: "Delete %{order} of “%{name}”?"
+    ru: "Удалить %{order} цикла «%{name}»?"
+  delete_order_description:
+    en: "The order's unfilled volume leaves the group's budget. It can't be brought back, only placed again."
+    ru: "Неисполненный объём заявки уйдёт из бюджета группы. Вернуть её нельзя — только создать заново."
+  delete_last_entry_of_group:
+    en: "This is the group's last entry: it can't be deleted on its own, and deleting the cycle would take its other groups along."
+    ru: "Это последний вход группы: отдельно его не удалить, а удаление цикла затронет его другие группы."
+  delete_order_over_budget:
+    en: "Without this entry the group's exits would exceed its entries. Reduce the exits first."
+    ru: "Без этого входа объём выходов группы превысит объём входов. Сначала уменьшите выходы."
+  last_entry_description:
+    en: "It is the last entry, so the whole cycle will be deleted. The cycle's orders and trade history will be deleted from the terminal. Open positions may remain on the account, and orders already sent to the exchange may still be filled. The terminal will no longer track them; you will have to close them manually."
+    ru: "Это последний вход, поэтому удалится весь цикл. Заявки и история сделок цикла удалятся из терминала. На счёте могут остаться открытые позиции, а уже отправленные на биржу заявки могут исполниться. Терминал их больше не учитывает, закрывать придётся вручную."
+  delete_cycle_title:
+    en: "Delete cycle “%{name}”?"
+    ru: "Удалить цикл «%{name}»?"
+  delete_cycle_description:
+    en: "The cycle's orders and trade history will be deleted from the terminal. Open positions may remain on the account, and orders already sent to the exchange may still be filled. The terminal will no longer track them; you will have to close them manually."
+    ru: "Заявки и история сделок цикла удалятся из терминала. На счёте могут остаться открытые позиции, а уже отправленные на биржу заявки могут исполниться. Терминал их больше не учитывает, закрывать придётся вручную."
+  edit_order:
+    en: "Change %{order}"
+    ru: "Изменить %{order}"
+  delete_order:
+    en: "Delete %{order}"
+    ru: "Удалить %{order}"
+  deleting_order:
+    en: "Deleting…"
+    ru: "Удаление…"
+  more_orders:
+    en: "More orders: %{count}"
+    ru: "Ещё заявок: %{count}"
   create:
     en: "Create cycle"
     ru: "Создать цикл"
@@ -450,30 +495,9 @@ SyntheticDom:
   step_gcd_hint:
     en: "Step %{step} = base tick %{tick} × compression %{compression}. The base tick is the GCD of the legs' contributions at current prices and can change with them."
     ru: "Шаг %{step} = базовый тик %{tick} × сжатие %{compression}. Базовый тик — НОД вкладов ног по текущим ценам, может меняться вместе с ценами."
-  entry:
-    en: "In"
-    ru: "Вх"
-  take_profit:
-    en: "TP"
-    ru: "TP"
-  stop_loss:
-    en: "SL"
-    ru: "SL"
-  edit_order:
-    en: "Change %{order}"
-    ru: "Изменить %{order}"
   row_orders:
     en: "Orders at this level"
     ru: "Заявки на этом уровне"
-  order_item:
-    en: "%{order} — %{lots}"
-    ru: "%{order} — %{lots}"
-  order_item_executing:
-    en: "%{order} — %{lots} · executing"
-    ru: "%{order} — %{lots} · исполняется"
-  order_item_locked:
-    en: "%{order} — %{lots} · unavailable"
-    ru: "%{order} — %{lots} · недоступна"
   select_spread:
     en: "Select a spread"
     ru: "Выберите спред"
@@ -580,24 +604,9 @@ CyclesPanel:
   trade_size:
     en: Qty
     ru: Кол-во
-  delete_order_title:
-    en: "Delete %{order} of “%{name}”?"
-    ru: "Удалить %{order} цикла «%{name}»?"
-  delete_order_description:
-    en: "The order's unfilled volume leaves the group's budget. It can't be brought back, only placed again."
-    ru: "Неисполненный объём заявки уйдёт из бюджета группы. Вернуть её нельзя — только создать заново."
   delete_order_failed:
     en: "Couldn't delete %{order} of “%{name}”. Try again."
     ru: "Не удалось удалить %{order} цикла «%{name}». Попробуйте ещё раз."
-  delete_last_entry_of_group:
-    en: "This is the group's last entry: it can't be deleted on its own, and deleting the cycle would take its other groups along."
-    ru: "Это последний вход группы: отдельно его не удалить, а удаление цикла затронет его другие группы."
-  delete_order_over_budget:
-    en: "Without this entry the group's exits would exceed its entries. Reduce the exits first."
-    ru: "Без этого входа объём выходов группы превысит объём входов. Сначала уменьшите выходы."
-  last_entry_description:
-    en: "It is the last entry, so the whole cycle will be deleted. The cycle's orders and trade history will be deleted from the terminal. Open positions may remain on the account, and orders already sent to the exchange may still be filled. The terminal will no longer track them; you will have to close them manually."
-    ru: "Это последний вход, поэтому удалится весь цикл. Заявки и история сделок цикла удалятся из терминала. На счёте могут остаться открытые позиции, а уже отправленные на биржу заявки могут исполниться. Терминал их больше не учитывает, закрывать придётся вручную."
   tab_active:
     en: Active cycles
     ru: Активные циклы
@@ -736,22 +745,16 @@ CyclesPanel:
   delete_cycle:
     en: Delete cycle…
     ru: Удалить цикл…
-  delete_title:
-    en: "Delete cycle “%{name}”?"
-    ru: "Удалить цикл «%{name}»?"
-  delete_description:
-    en: "The cycle's orders and trade history will be deleted from the terminal. Open positions may remain on the account, and orders already sent to the exchange may still be filled. The terminal will no longer track them; you will have to close them manually."
-    ru: "Заявки и история сделок цикла удалятся из терминала. На счёте могут остаться открытые позиции, а уже отправленные на биржу заявки могут исполниться. Терминал их больше не учитывает, закрывать придётся вручную."
-  delete:
-    en: Delete
-    ru: Удалить
-  cancel:
-    en: Cancel
-    ru: Отмена
   delete_failed:
     en: "Couldn't delete cycle “%{name}”. Try again."
     ru: "Не удалось удалить цикл «%{name}». Попробуйте ещё раз."
 SpreadChart:
+  spread_actions:
+    en: Spread actions
+    ru: Действия со спредом
+  refresh_spread:
+    en: Refresh spread data
+    ru: Обновить данные спреда
   new_cycle:
     en: Cycle
     ru: Цикл
@@ -767,6 +770,9 @@ SpreadChart:
   order_at_level:
     en: "Order at %{level}"
     ru: "Заявка на %{level}"
+  orders_nearby:
+    en: "Orders at nearby levels"
+    ru: "Заявки на соседних уровнях"
   take_profit:
     en: "TP"
     ru: "TP"
@@ -836,6 +842,46 @@ SpreadChart:
   day:
     en: 1 day
     ru: 1 день
+Execution:
+  open:
+    en: Execution
+    ru: Исполнение
+  title:
+    en: "Execution — %{spread}"
+    ru: "Исполнение — %{spread}"
+  formula:
+    en: Trading signal formula
+    ru: Сигнальная формула для целей торговли
+  no_formula:
+    en: Not set
+    ru: Не задана
+  in_cycle:
+    en: In the current cycle
+    ru: В текущем цикле
+  lot:
+    en: Synthetic lot
+    ru: Состав синтетического лота
+  ticker:
+    en: Instrument
+    ru: Инструмент
+  direction:
+    en: Direction
+    ru: Направление
+  size:
+    en: Qty
+    ru: Кол-во
+  direct:
+    en: With spread
+    ru: По спреду
+  reverse:
+    en: Against spread
+    ru: Против спреда
+  no_lot:
+    en: No instruments added
+    ru: Инструменты не добавлены
+  close:
+    en: Close
+    ru: Закрыть
 SpreadsBrowser:
   public:
     en: Public

@@ -5,7 +5,7 @@ use gpui_kit::{
     component::{
         ActiveTheme as _, WindowExt as _,
         button::{Button, ButtonVariants as _},
-        dialog::DialogFooter,
+        dialog::{DialogEntrance, DialogFooter},
         h_flex, v_flex,
     },
     *,
@@ -59,6 +59,8 @@ pub(super) fn confirm_opening<V: 'static>(
         };
         let form = form.clone();
         alert
+            .centered()
+            .entrance(DialogEntrance::Fade)
             .title(t!("OrderForm.confirm_title").to_string())
             .description(opening_description(&opening, cx))
             .footer(DialogFooter::new().child(cancel).child(confirm))

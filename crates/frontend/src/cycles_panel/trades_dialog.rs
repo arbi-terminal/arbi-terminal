@@ -6,6 +6,7 @@ use chrono::Local;
 use gpui_kit::{
     component::{
         ActiveTheme as _, Sizable as _, Size, WindowExt as _,
+        dialog::DialogEntrance,
         table::{Column, DataTable, TableDelegate, TableState},
         tooltip::Tooltip,
     },
@@ -85,6 +86,8 @@ impl TradesDialog {
                 .title(title.clone())
                 .w(DIALOG_WIDTH.to_pixels(window.rem_size()) + DIALOG_BORDERS)
                 .px(DIALOG_PADDING)
+                .centered()
+                .entrance(DialogEntrance::Fade)
                 .child(trades.clone())
         });
     }

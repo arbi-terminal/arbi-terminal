@@ -1,7 +1,5 @@
 pub mod api;
-mod assembly;
-
-pub use assembly::{Backend, ShutdownHandle};
+pub mod assembly;
 
 mod controllers {
     pub mod ui {

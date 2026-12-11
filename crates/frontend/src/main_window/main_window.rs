@@ -36,6 +36,7 @@ pub(crate) struct MainWindow {
 
 impl MainWindow {
     /// Call after `gpui_kit::init` (without it, no dialogs) and `theme::init`.
+    /// The window opens on a later turn; dropping the task before then cancels it.
     pub(crate) fn open(
         backend_api: BackendAPI,
         selected_spread: Entity<SelectedSpread>,
@@ -43,7 +44,7 @@ impl MainWindow {
         cycles: Entity<Cycles>,
         saved_layout: Option<DockAreaState>,
         cx: &mut App,
-    ) -> Result<()> {
+    ) -> Task<Result<(AnyWindowHandle, Entity<Self>)>> {
         layout::register_panels(&backend_api, &selected_spread, &live_spreads, &cycles, cx);
         let rem = cx.theme().font_size;
         let options = WindowOptions {
@@ -77,8 +78,7 @@ impl MainWindow {
                     cx,
                 )
             })
-        })?;
-        Ok(())
+        })
     }
 
     fn new(

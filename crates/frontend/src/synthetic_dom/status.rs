@@ -33,7 +33,7 @@ pub(super) fn status_row(book: &SyntheticBook, cx: &App) -> Div {
     let step_hint = step_hint(book, &step_text);
     h_flex()
         .flex_none()
-        .px_2()
+        .pl_2()
         .py_1()
         .gap_2()
         .text_xs()
@@ -72,7 +72,7 @@ pub(super) fn ruler_row(
 ) -> Div {
     let row = h_flex()
         .flex_none()
-        .px_2()
+        .pl_2()
         .py_1()
         .gap_2()
         .text_xs()
@@ -80,6 +80,7 @@ pub(super) fn ruler_row(
     let orders = h_flex()
         .flex_none()
         .w(ORDERS_WIDTH)
+        .pr_1()
         .justify_end()
         .children(below);
     let measured = level.and_then(|(side, price)| Some((side, book.ruler(side, price)?)));

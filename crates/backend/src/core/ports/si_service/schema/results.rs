@@ -124,6 +124,16 @@ pub enum VariantSpecific {
         quote_currency: String,
         lot_size: Decimal,
     },
+    #[serde(rename = "moex_bond")]
+    MoexBond {
+        step_size: Decimal,
+        tick_size: Decimal,
+        scale: i32,
+        quote_currency: String,
+        lot_size: Decimal,
+        face_value: Decimal,
+        expired: DateTime<Utc>,
+    },
     #[serde(rename = "currency")]
     Currency {
         tick_size: Decimal,

@@ -4,6 +4,7 @@ use backend::api::{OrderKind, TradeDirection, service::errors::Error as ServiceE
 use gpui_kit::{
     component::{
         ActiveTheme as _, Sizable as _, WindowExt as _,
+        dialog::DialogEntrance,
         input::{Input, InputEvent, InputState},
         v_flex,
     },
@@ -147,6 +148,8 @@ pub(super) fn open_dialog<V: Render>(
         dialog
             .title(title.clone())
             .w(width.to_pixels(window.rem_size()))
+            .centered()
+            .entrance(DialogEntrance::Fade)
             .on_ok(|_, _, _| false)
             .on_cancel(move |_, _, cx| !is_busy(busy_form.read(cx)))
             // The title stands further off than the form's rows from each other.

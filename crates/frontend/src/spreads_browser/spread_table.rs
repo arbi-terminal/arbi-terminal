@@ -21,7 +21,7 @@ pub(super) struct SpreadTable {
 
 #[derive(Clone)]
 pub(super) struct SpreadRow {
-    /// Shared with `SelectedSpread` when the row is chosen.
+    /// `Rc`: `Spread` is not `Clone`, and sorting copies the rows.
     pub(super) spread: Rc<Spread>,
     pub(super) status: SpreadStatus,
     pub(super) is_ready_to_trade: bool,

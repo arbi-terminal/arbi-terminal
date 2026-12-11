@@ -357,9 +357,9 @@ impl SpreadsBrowser {
             }
             return;
         }
-        let spread = row.spread.clone();
+        let id = row.spread.id;
         self.selected_spread
-            .update(cx, |selected_spread, cx| selected_spread.select(spread, cx));
+            .update(cx, |selected_spread, cx| selected_spread.select_id(id, cx));
     }
 
     /// The selected spread's row, if this collection has it.
@@ -388,8 +388,8 @@ impl SpreadsBrowser {
 
     /// Highlights the selected spread's row, or none if this collection lacks it,
     /// as soon as it is chosen, loaded or not. Setting the row reports it back
-    /// through `row_selected`: a loaded spread ignores it; one still loading,
-    /// failed or missing takes the table's copy, and the fetch's answer is dropped.
+    /// through `row_selected`: the same spread, loaded or on its way, ignores
+    /// it; one that failed or was missing is fetched again.
     fn show_selected_spread(&mut self, cx: &mut Context<Self>) {
         let row_ix = self.selected_row_ix(cx);
         self.table_state.update(cx, |state, cx| match row_ix {

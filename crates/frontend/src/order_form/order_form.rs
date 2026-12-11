@@ -157,13 +157,24 @@ fn show(title: String, form: Entity<OrderForm>, window: &mut Window, cx: &mut Ap
     );
 }
 
-/// How the cycles panel and the DOM name an order («TP 1»).
+/// An order's full name («Вход 1»): everywhere but the badge's tag.
 pub(crate) fn order_name(kind: OrderKind, number: Option<u64>) -> String {
     let number = ordinal(number);
     match kind {
         OrderKind::Open => t!("OrderForm.order_open", number = number),
         OrderKind::TakeProfit => t!("OrderForm.order_take_profit", number = number),
         OrderKind::StopLoss => t!("OrderForm.order_stop_loss", number = number),
+    }
+    .to_string()
+}
+
+/// How the order badge names an order: the kind in two letters («ВХ 1»).
+pub(super) fn short_order_name(kind: OrderKind, number: Option<u64>) -> String {
+    let number = ordinal(number);
+    match kind {
+        OrderKind::Open => t!("OrderForm.order_open_short", number = number),
+        OrderKind::TakeProfit => t!("OrderForm.order_take_profit_short", number = number),
+        OrderKind::StopLoss => t!("OrderForm.order_stop_loss_short", number = number),
     }
     .to_string()
 }
@@ -175,7 +186,7 @@ fn ordinal(number: Option<u64>) -> String {
 }
 
 /// Why an order cannot be changed or deleted, as the user reads it.
-pub(crate) fn locked_text(reason: Locked) -> String {
+pub(super) fn locked_text(reason: Locked) -> String {
     match reason {
         Locked::CycleNotActive => t!("OrderForm.cycle_not_active"),
         Locked::Executing => t!("OrderForm.order_executing"),

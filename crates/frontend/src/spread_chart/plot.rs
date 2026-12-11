@@ -1,172 +1,57 @@
-use std::{cell::Cell, ops::RangeInclusive, rc::Rc};
+use std::ops::RangeInclusive;
 
-use backend::api::OrderKind;
-use chrono::{DateTime, Local, Utc};
+use chrono::{DateTime, Utc};
 use gpui_kit::{
     component::{
-        ActiveTheme as _, IconName, Sizable as _,
-        button::Button,
+        ActiveTheme as _,
         plot::{
-            AxisText, Curve, Grid, Plot as KitPlot, PlotAxis, PlotElement, PlotHover, PlotLabel,
-            TooltipState, axis_gutter,
-            label::{TEXT_GAP, TEXT_SIZE, Text, measure_text_width},
+            AxisText, Curve, Grid, Plot as KitPlot, PlotAxis, PlotElement, PlotHover, TooltipState,
+            axis_gutter,
+            label::{TEXT_GAP, TEXT_SIZE, measure_text_width},
             shape::Line,
         },
     },
     *,
 };
-use rust_decimal::{
-    Decimal, RoundingStrategy,
-    prelude::{FromPrimitive as _, ToPrimitive as _},
-};
-use rust_i18n::t;
+use rust_decimal::Decimal;
 
 use super::{
+    crosshair::{CrosshairOrder, order_button},
+    history::{ChartPoint, local_time},
+    order_levels::OrderLevels,
+    orders::CycleOrders,
+    scales::{PlotBounds, Scales, SharedPlotBounds},
+    tags::{TagStyle, ValueTag, decimal_label, paint_time_tag, paint_value_tag, rounded},
     ticks::{index_ticks, value_ticks},
     viewport::Viewport,
 };
+use crate::order_form::OrderActions;
 
 const X_TICKS: usize = 5;
 const VALUE_TICKS: u32 = 5;
 const CROSSHAIR_TIME: &str = "%d.%m.%Y %H:%M";
 /// Tags show this many decimals more than the value axis's step.
 const TAG_EXTRA_DECIMALS: u32 = 2;
-const TAG_RADIUS: Pixels = px(2.);
 const LINE_WIDTH: Pixels = px(2.);
 const DOT_SIZE: Pixels = px(8.);
 const GRID_OPACITY: f32 = 0.5;
 const CROSSHAIR_DASHES: [Pixels; 2] = [px(4.), px(4.)];
-/// The crosshair's order buttons: TP and SL show while it is hovered.
-const ORDER_GROUP: &str = "spread-chart-crosshair-orders";
 const FRAME_FILL: f32 = 0.12;
 const FRAME_BORDER: f32 = 0.6;
 
-/// A point as drawn: its axis label is formatted once per load, not on every paint.
-#[derive(Clone)]
-pub(super) struct ChartPoint {
-    pub(super) label: SharedString,
-    pub(super) timestamp: DateTime<Utc>,
-    pub(super) value: Decimal,
-}
-
-pub(super) fn local_time(timestamp: DateTime<Utc>, format: &str) -> SharedString {
-    timestamp
-        .with_timezone(&Local)
-        .format(format)
-        .to_string()
-        .into()
-}
-
-/// Where the last frame drew the plot, in window coordinates: the whole
-/// element and the area the line takes, without the axes' labels. The mouse
-/// handlers read it.
-#[derive(Clone, Copy)]
-pub(super) struct PlotBounds {
-    element: Bounds<Pixels>,
-    pub(super) area: Bounds<Pixels>,
-}
-
-impl PlotBounds {
-    pub(super) fn is_over_area(&self, position: Point<Pixels>) -> bool {
-        self.area.contains(&position)
-    }
-
-    /// Right of the area, level with it: the value axis.
-    pub(super) fn is_over_value_axis(&self, position: Point<Pixels>) -> bool {
-        position.x > self.area.right()
-            && position.x <= self.element.right()
-            && position.y >= self.area.top()
-            && position.y <= self.area.bottom()
-    }
-}
-
-pub(super) type SharedPlotBounds = Rc<Cell<Option<PlotBounds>>>;
-
-/// Index ↔ x and value ↔ y within the area, relative to its origin. Pixels
-/// are `f32`; values stay `Decimal` up to the ratio that becomes a pixel.
-#[derive(Clone, Copy)]
-pub(super) struct Scales {
-    width: f32,
-    height: f32,
-    start: f64,
-    span: f64,
-    min: Decimal,
-    max: Decimal,
-}
-
-impl Scales {
-    pub(super) fn new(
-        area: Size<Pixels>,
-        viewport: &Viewport,
-        (min, max): (Decimal, Decimal),
-    ) -> Self {
-        Self {
-            width: area.width.as_f32().max(1.),
-            height: area.height.as_f32().max(1.),
-            start: viewport.start(),
-            span: viewport.span(),
-            min,
-            max,
-        }
-    }
-
-    pub(super) fn width(&self) -> f32 {
-        self.width
-    }
-
-    pub(super) fn x(&self, index: f64) -> f32 {
-        ((index - self.start) / self.span * f64::from(self.width)) as f32
-    }
-
-    pub(super) fn index(&self, x: f32) -> f64 {
-        self.start + f64::from(x) / f64::from(self.width) * self.span
-    }
-
-    pub(super) fn y(&self, value: Decimal) -> Option<f32> {
-        let share = self
-            .max
-            .checked_sub(value)?
-            .checked_div(self.max.checked_sub(self.min)?)?;
-        Some(share.to_f32()? * self.height)
-    }
-
-    pub(super) fn value(&self, y: f32) -> Option<Decimal> {
-        let share = Decimal::from_f32(y / self.height)?;
-        self.max
-            .checked_sub(self.max.checked_sub(self.min)?.checked_mul(share)?)
-    }
-}
-
-/// A value and its label on the value axis.
-struct ValueTag {
+/// What the line and the crosshair need of a point: its label stays behind.
+struct Drawn {
+    ix: usize,
+    timestamp: DateTime<Utc>,
     value: Decimal,
-    label: SharedString,
-}
-
-/// How a tag on an axis is drawn.
-#[derive(Clone, Copy)]
-struct TagStyle {
-    fill: Hsla,
-    border: Hsla,
-    text: Hsla,
-}
-
-/// Opens an order of the kind at the level.
-pub(super) type OrderAt = Rc<dyn Fn(&(Decimal, OrderKind), &mut Window, &mut App)>;
-
-/// The «+» by the crosshair's value tag: an order at that level.
-pub(super) struct CrosshairOrder {
-    pub(super) on_click: OrderAt,
-    /// Take profit and stop loss beside «+» while the cursor is on it.
-    pub(super) exits: bool,
 }
 
 /// The spread line over the viewport: grid, time axis below, value axis on the
-/// right with the live and the rightmost value's tags, a frame being drawn,
-/// and a crosshair with its own tags.
+/// right with the live and the rightmost value's tags, the cycle's orders, a
+/// frame being drawn, and a crosshair with its own tags.
 pub(super) struct Plot {
-    /// The drawn points with their indices, in order.
-    points: Vec<(usize, ChartPoint)>,
+    /// In index order.
+    points: Vec<Drawn>,
     /// Indices of the points between the edges.
     inside: Option<RangeInclusive<usize>>,
     viewport: Viewport,
@@ -178,6 +63,7 @@ pub(super) struct Plot {
     /// The rightmost point in view, when it is not the latest.
     rightmost: Option<ValueTag>,
     tag_decimals: u32,
+    orders: Option<OrderLevels>,
     /// The cursor is on the plot, not just left it: the kit keeps the last
     /// hover while it fades out, and the crosshair should go at once.
     hovered: bool,
@@ -202,7 +88,14 @@ impl Plot {
             .drawn(len)
             .map(|range| {
                 range
-                    .filter_map(|ix| Some((ix, points.get(ix)?.clone())))
+                    .filter_map(|ix| {
+                        let point = points.get(ix)?;
+                        Some(Drawn {
+                            ix,
+                            timestamp: point.timestamp,
+                            value: point.value,
+                        })
+                    })
                     .collect()
             })
             .unwrap_or_default();
@@ -216,10 +109,7 @@ impl Plot {
             .map(|tick| (tick, decimal_label(tick, decimals)))
             .collect();
         let tag_decimals = decimals.saturating_add(TAG_EXTRA_DECIMALS);
-        let tag = |point: &ChartPoint| ValueTag {
-            value: point.value,
-            label: decimal_label(point.value, tag_decimals),
-        };
+        let tag = |point: &ChartPoint| ValueTag::new(point.value, tag_decimals);
         let inside = viewport.inside(len);
         let rightmost = inside
             .as_ref()
@@ -237,6 +127,7 @@ impl Plot {
             live: points.last().map(tag),
             rightmost,
             tag_decimals,
+            orders: None,
             hovered: false,
             frame: None,
             interactive: true,
@@ -255,6 +146,13 @@ impl Plot {
     /// Off while dragging: the crosshair would follow the drag.
     pub(super) fn interactive(mut self, interactive: bool) -> Self {
         self.interactive = interactive;
+        self
+    }
+
+    /// `None` without a cycle.
+    pub(super) fn orders(mut self, orders: Option<(&CycleOrders, OrderActions)>) -> Self {
+        self.orders =
+            orders.map(|(orders, actions)| OrderLevels::new(orders, self.tag_decimals, actions));
         self
     }
 
@@ -283,11 +181,13 @@ impl Plot {
 }
 
 impl KitPlot for Plot {
+    /// The order badges are the children: laid out with this frame's scales,
+    /// they never lag behind the line.
     fn prepaint(
         &mut self,
         bounds: Bounds<Pixels>,
         window: &mut Window,
-        _: &mut App,
+        cx: &mut App,
     ) -> Vec<AnyElement> {
         // A tag shows a value in range, never wider than the range's edges;
         // one out of range is hidden and must not widen the axis.
@@ -308,12 +208,13 @@ impl KitPlot for Plot {
                 (bounds.size.height - px(axis_gutter(px(TEXT_SIZE)))).max(Pixels::ZERO),
             ),
         };
-        self.laid_out = Some((area, Scales::new(area.size, &self.viewport, self.values)));
-        self.shared_bounds.set(Some(PlotBounds {
-            element: bounds,
-            area,
-        }));
-        Vec::new()
+        let scales = Scales::new(area.size, &self.viewport, self.values);
+        self.laid_out = Some((area, scales));
+        self.shared_bounds.set(Some(PlotBounds::new(bounds, area)));
+        self.orders
+            .as_ref()
+            .map(|orders| orders.badges(&scales, area, window, cx))
+            .unwrap_or_default()
     }
 
     fn paint(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
@@ -344,9 +245,12 @@ impl KitPlot for Plot {
             .y(rows.iter().map(|(y, _)| *y))
             .stroke(grid.opacity(GRID_OPACITY))
             .paint(&area, window);
+        if let Some(orders) = &self.orders {
+            orders.paint_lines(&scales, area, window, cx);
+        }
 
         let line = Line::new()
-            .data(self.points.iter().map(|(ix, point)| (*ix, point.value)))
+            .data(self.points.iter().map(|point| (point.ix, point.value)))
             .x(move |(ix, _)| Some(scales.x(*ix as f64)))
             .y(move |(_, value)| scales.y(*value))
             .stroke(stroke)
@@ -379,6 +283,10 @@ impl KitPlot for Plot {
             .y_label(y_texts)
             .paint(&area, window, cx);
 
+        // Under the spread's own tags: the live value stays on top.
+        if let Some(orders) = &self.orders {
+            orders.paint_tags(&scales, area, bounds, window, cx);
+        }
         if let Some(tag) = &self.rightmost {
             let style = TagStyle {
                 fill: background,
@@ -431,9 +339,11 @@ impl KitPlot for Plot {
             return None;
         }
         let ix = (index as usize).max(*inside.start()).min(*inside.end());
-        let drawn_ix = self.points.binary_search_by_key(&ix, |(ix, _)| *ix).ok()?;
-        let (ix, _) = self.points.get(drawn_ix)?;
-        let x = scales.x(*ix as f64);
+        let drawn_ix = self
+            .points
+            .binary_search_by_key(&ix, |point| point.ix)
+            .ok()?;
+        let x = scales.x(self.points.get(drawn_ix)?.ix as f64);
         Some(TooltipState::new(
             drawn_ix,
             point(px(x), position.y),
@@ -461,7 +371,7 @@ impl KitPlot for Plot {
             return None;
         }
         let (area, scales) = self.laid_out?;
-        let (_, point_at) = self.points.get(state.index)?;
+        let point_at = self.points.get(state.index)?;
         let theme = cx.theme();
         let color = theme.muted_foreground;
         let style = TagStyle {
@@ -506,154 +416,10 @@ impl KitPlot for Plot {
     }
 }
 
-/// Inside the area, just left of the value tag and level with it.
-fn order_button(
-    order: &CrosshairOrder,
-    level: Decimal,
-    label: &str,
-    y: Pixels,
-    area: Bounds<Pixels>,
-    element: Bounds<Pixels>,
-) -> Div {
-    // No tooltips: one is built once and keeps its level while the button
-    // follows the cursor. The value tag beside them shows the level.
-    let on_click = order.on_click.clone();
-    let entry = Button::new("spread-chart-crosshair-order")
-        .xsmall()
-        .icon(IconName::Plus)
-        .accessibility_label(t!("SpreadChart.order_at_level", level = label).to_string())
-        .on_click(move |_, window, cx| on_click(&(level, OrderKind::Open), window, cx));
-    // Left of «+», so a quick click on it still opens an entry.
-    let exit = |kind: OrderKind, id: &'static str, text: String, name: String| {
-        let on_click = order.on_click.clone();
-        div()
-            .invisible()
-            .group_hover(ORDER_GROUP, |style| style.visible())
-            .child(
-                Button::new(id)
-                    .xsmall()
-                    .label(text)
-                    .accessibility_label(name)
-                    .on_click(move |_, window, cx| on_click(&(level, kind), window, cx)),
-            )
-    };
-    let exits = order.exits.then(|| {
-        [
-            exit(
-                OrderKind::StopLoss,
-                "spread-chart-crosshair-stop-loss",
-                t!("SpreadChart.stop_loss").to_string(),
-                t!("SpreadChart.stop_loss_at_level", level = label).to_string(),
-            ),
-            exit(
-                OrderKind::TakeProfit,
-                "spread-chart-crosshair-take-profit",
-                t!("SpreadChart.take_profit").to_string(),
-                t!("SpreadChart.take_profit_at_level", level = label).to_string(),
-            ),
-        ]
-    });
-    let half = px(TEXT_SIZE / 2. + TEXT_GAP);
-    div()
-        .group(ORDER_GROUP)
-        .absolute()
-        .top(area.top() - element.top() + y - half)
-        .right(element.right() - area.right() + px(TEXT_GAP))
-        .h(half + half)
-        .flex()
-        .items_center()
-        .gap_1()
-        .children(exits.into_iter().flatten())
-        .child(entry)
-}
-
 /// How many decimals the value tags show for this value range.
 pub(super) fn tag_decimals(values: (Decimal, Decimal)) -> u32 {
     let (_, decimals) = value_ticks(values.0, values.1, VALUE_TICKS);
     decimals.saturating_add(TAG_EXTRA_DECIMALS)
-}
-
-/// Half away from zero, as trading screens do. Never `-0`.
-pub(super) fn rounded(value: Decimal, decimals: u32) -> Decimal {
-    value
-        .round_dp_with_strategy(decimals, RoundingStrategy::MidpointAwayFromZero)
-        .normalize()
-}
-
-/// `rounded`: `Display` alone cuts the digits off.
-fn decimal_label(value: Decimal, decimals: u32) -> SharedString {
-    let rounded = rounded(value, decimals);
-    let decimals = decimals as usize;
-    format!("{rounded:.decimals$}").into()
-}
-
-fn paint_tag(tag: Bounds<Pixels>, style: TagStyle, window: &mut Window) {
-    window.paint_quad(quad(
-        tag,
-        TAG_RADIUS,
-        style.fill,
-        px(1.),
-        style.border,
-        BorderStyle::Solid,
-    ));
-}
-
-/// A tag across the value axis, level with `y` from the area's top; none
-/// when `y` is off the area, as for a value out of range. The text sits where
-/// the axis puts its labels.
-fn paint_value_tag(
-    label: &SharedString,
-    y: Option<f32>,
-    style: TagStyle,
-    area: Bounds<Pixels>,
-    element: Bounds<Pixels>,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    let Some(y) = y.filter(|y| (0. ..=area.size.height.as_f32()).contains(y)) else {
-        return;
-    };
-    let middle = area.top() + px(y);
-    let half = px(TEXT_SIZE / 2. + TEXT_GAP);
-    let tag = Bounds::from_corners(
-        point(area.right(), middle - half),
-        point(element.right(), middle + half),
-    );
-    paint_tag(tag, style, window);
-    let origin = point(area.size.width + px(TEXT_GAP), px(y) - px(TEXT_SIZE / 2.));
-    PlotLabel::new(vec![Text::new(label.clone(), origin, style.text)]).paint(&area, window, cx);
-}
-
-/// A tag on the time axis, centred on `x` from the area's left and kept
-/// inside the element.
-fn paint_time_tag(
-    label: &SharedString,
-    x: Pixels,
-    style: TagStyle,
-    area: Bounds<Pixels>,
-    element: Bounds<Pixels>,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    let half_width = px(measure_text_width(label, px(TEXT_SIZE), window) / 2. + TEXT_GAP * 2.);
-    // Where the axis puts its labels.
-    let text_top = area.size.height + px(TEXT_GAP * 3.);
-    let centre = (area.left() + x)
-        .max(element.left() + half_width)
-        .min(element.right() - half_width);
-    let tag = Bounds::from_corners(
-        point(centre - half_width, area.top() + text_top - px(TEXT_GAP)),
-        point(
-            centre + half_width,
-            area.top() + text_top + px(TEXT_SIZE + TEXT_GAP),
-        ),
-    );
-    paint_tag(tag, style, window);
-    let origin = point(centre - area.left(), text_top);
-    PlotLabel::new(vec![
-        Text::new(label.clone(), origin, style.text).align(TextAlign::Center),
-    ])
-    .paint(&area, window, cx);
 }
 
 impl IntoElement for Plot {

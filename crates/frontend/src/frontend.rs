@@ -1,11 +1,9 @@
 //! GPUI application startup.
 
-use std::sync::Arc;
-
 use gpui_kit::*;
 
-use backend::api::API;
 use futures::executor::block_on;
+use tracing::error;
 
 use crate::{
     BackendAPI, i18n,
@@ -19,8 +17,7 @@ pub struct Frontend {
 }
 
 impl Frontend {
-    // Arc<dyn API> spelled out instead of `BackendAPI`: callers outside the crate cannot see the alias.
-    pub fn new(backend_api: Arc<dyn API>) -> Self {
+    pub fn new(backend_api: BackendAPI) -> Self {
         Self { backend_api }
     }
 
@@ -46,16 +43,22 @@ impl Frontend {
                 let selected_spread = cx.new(|_| SelectedSpread::new(backend_api.clone()));
                 let live_spreads = cx.new(|cx| LiveSpreads::new(backend_api.clone(), cx));
                 let cycles = cx.new(|cx| Cycles::new(backend_api.clone(), cx));
-                MainWindow::open(
+                let opening = MainWindow::open(
                     backend_api,
                     selected_spread,
                     live_spreads,
                     cycles,
                     saved_layout,
                     cx,
-                )
-                .expect("Failed to open the main window");
-                cx.activate(true);
+                );
+                cx.spawn(async move |cx| match opening.await {
+                    Ok(_) => cx.update(|cx| cx.activate(true)),
+                    Err(error) => {
+                        error!(error = %format_args!("{error:#}"), "main window did not open");
+                        cx.update(|cx| cx.quit());
+                    }
+                })
+                .detach();
             });
     }
 }

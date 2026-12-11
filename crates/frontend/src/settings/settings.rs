@@ -1,6 +1,9 @@
 use gpui_kit::{
     App, ParentElement as _, Rems, Styled as _, Window,
-    component::{Sizable as _, WindowExt, group_box::GroupBoxVariant, setting::Settings},
+    component::{
+        Sizable as _, WindowExt, dialog::DialogEntrance, group_box::GroupBoxVariant,
+        setting::Settings,
+    },
     div, rems,
 };
 use rust_i18n::t;
@@ -28,6 +31,8 @@ pub(crate) fn open(backend_api: BackendAPI, window: &mut Window, cx: &mut App) {
         dialog
             .title(t!("Settings.title").to_string())
             .w(DIALOG_WIDTH.to_pixels(window.rem_size()))
+            .centered()
+            .entrance(DialogEntrance::Fade)
             // Enter in a key field saves the key; it must not close the dialog too.
             .on_ok(|_, _, _| false)
             .child(

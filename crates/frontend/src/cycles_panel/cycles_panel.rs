@@ -1,4 +1,4 @@
-use std::{collections::HashSet, rc::Rc};
+use std::collections::HashSet;
 
 use backend::api::service::{
     queries::GetTrades,
@@ -10,7 +10,6 @@ use gpui_kit::{
         WindowExt as _,
         button::{Button, ButtonGroup, ButtonVariants as _},
         collapsible::Collapsible,
-        dialog::DialogFooter,
         h_flex,
         menu::{DropdownMenu as _, PopupMenuItem},
         notification::Notification,
@@ -38,7 +37,7 @@ use crate::{
     models::{
         CycleList, Cycles, CyclesEvent, SelectedSpread, cycle_label, order_side, selected_cycle,
     },
-    order_form::{self, Deletion, EditableOrder},
+    order_form::{self, EditableOrder},
 };
 
 /// How far a cycle's groups sit right of its title.
@@ -186,14 +185,7 @@ impl CyclesPanel {
                 menu.item(
                     PopupMenuItem::new(t!("CyclesPanel.delete_cycle").to_string()).on_click(
                         move |_, window, cx| {
-                            confirm_delete(
-                                cycles.clone(),
-                                id,
-                                name.clone(),
-                                t!("CyclesPanel.delete_description").to_string(),
-                                window,
-                                cx,
-                            )
+                            order_form::confirm_delete_cycle(&cycles, id, &name, window, cx)
                         },
                     ),
                 )
@@ -455,59 +447,6 @@ fn tab_label(tab: Tab) -> String {
     .to_string()
 }
 
-/// Asks before deleting a cycle: it cannot be brought back. The dialog does
-/// not wait for the backend; the cycle's row shows the progress.
-fn confirm_delete(
-    cycles: Entity<Cycles>,
-    id: Uuid,
-    name: String,
-    description: String,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    open_delete_dialog(
-        t!("CyclesPanel.delete_title", name = name.as_str()).to_string(),
-        description,
-        move |cx| cycles.update(cx, |cycles, cx| cycles.delete(id, cx)),
-        window,
-        cx,
-    );
-}
-
-/// Enter does nothing: the dialog takes it whatever is focused, so an Enter
-/// pressed on «Cancel» would delete.
-fn open_delete_dialog(
-    title: String,
-    description: String,
-    on_delete: impl Fn(&mut App) + 'static,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    let on_delete = Rc::new(on_delete);
-    window.open_alert_dialog(cx, move |alert, _, _| {
-        let on_delete = on_delete.clone();
-        let cancel = Button::new("cycles-delete-cancel")
-            .label(t!("CyclesPanel.cancel").to_string())
-            .on_click(|_, window, cx| window.close_dialog(cx));
-        let delete = Button::new("cycles-delete")
-            .danger()
-            .label(t!("CyclesPanel.delete").to_string())
-            .on_click(move |event, window, cx| {
-                // The second click of a double click on the menu item.
-                if event.click_count() > 1 {
-                    return;
-                }
-                on_delete(cx);
-                window.close_dialog(cx);
-            });
-        alert
-            .title(title.clone())
-            .description(description.clone())
-            .footer(DialogFooter::new().child(cancel).child(delete))
-            .on_ok(|_, _, _| false)
-    });
-}
-
 /// What an order's commands need, cloned into each menu item.
 #[derive(Clone)]
 struct OrderEdit {
@@ -532,49 +471,15 @@ impl OrderEdit {
     }
 
     fn delete(&self, window: &mut Window, cx: &mut App) {
-        match order_form::deletion(&self.target) {
-            Deletion::Order => confirm_delete_order(self.clone(), window, cx),
-            Deletion::Cycle => confirm_delete(
-                self.cycles.clone(),
-                self.target.cycle_id(),
-                self.cycle_name.clone(),
-                t!("CyclesPanel.last_entry_description").to_string(),
-                window,
-                cx,
-            ),
-            Deletion::LastEntryOfGroup => window.push_notification(
-                Notification::warning(t!("CyclesPanel.delete_last_entry_of_group").to_string()),
-                cx,
-            ),
-            Deletion::OverBudget => window.push_notification(
-                Notification::warning(t!("CyclesPanel.delete_order_over_budget").to_string()),
-                cx,
-            ),
-        }
+        order_form::confirm_delete_order(
+            &self.cycles,
+            self.target,
+            &self.order_name,
+            &self.cycle_name,
+            window,
+            cx,
+        );
     }
-}
-
-/// No undo: a deleted stop loss leaves the position unprotected.
-fn confirm_delete_order(order: OrderEdit, window: &mut Window, cx: &mut App) {
-    let title = t!(
-        "CyclesPanel.delete_order_title",
-        order = order.order_name.as_str(),
-        name = order.cycle_name.as_str()
-    )
-    .to_string();
-    open_delete_dialog(
-        title,
-        t!("CyclesPanel.delete_order_description").to_string(),
-        move |cx| {
-            let command = order.target.delete_command();
-            let (order_name, cycle_name) = (order.order_name.clone(), order.cycle_name.clone());
-            order.cycles.update(cx, |cycles, cx| {
-                cycles.delete_order(command, order_name, cycle_name, cx)
-            });
-        },
-        window,
-        cx,
-    );
 }
 
 fn title_row(

@@ -5,8 +5,8 @@
 
 use anyhow::Context;
 use app::{config, logging};
-use backend::Backend;
-use frontend::Frontend;
+use backend::assembly::Backend;
+use frontend::frontend::Frontend;
 use std::{process::ExitCode, time::Duration};
 use tokio::time::timeout;
 use tracing::{error, info, warn};

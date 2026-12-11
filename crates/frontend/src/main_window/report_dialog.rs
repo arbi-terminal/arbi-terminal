@@ -6,6 +6,7 @@ use gpui_kit::{
     component::{
         ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _,
         button::{Button, ButtonVariants as _},
+        dialog::DialogEntrance,
         h_flex,
         notification::Notification,
         v_flex,
@@ -55,6 +56,8 @@ impl ReportDialog {
             dialog
                 .title(t!("Help.report").to_string())
                 .w(DIALOG_WIDTH.to_pixels(window.rem_size()))
+                .centered()
+                .entrance(DialogEntrance::Fade)
                 // The dialog takes Enter whatever is focused, «Cancel» too.
                 .on_ok(|_, _, _| false)
                 .on_cancel(move |_, _, cx| !closing_report.read(cx).is_busy())
